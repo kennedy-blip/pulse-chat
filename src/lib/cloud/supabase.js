@@ -33,6 +33,9 @@ export function createPulseCloud({url=import.meta.env?.VITE_SUPABASE_URL||'',ano
   const messageRows=(snapshot.messages||[]).filter(m=>m.author==='You'||m.author_id===active.user.id).map(m=>({workspace_id:id,channel_id:String(m.channel),id:String(m.id),author_id:active.user.id,author_name:m.author==='You'?(active.user.user_metadata?.display_name||active.user.email?.split('@')[0]||'You'):String(m.author_name||m.author||'Pulse member'),body:String(m.text||''),parent_id:m.parent&&knownMessageIds.has(String(m.parent))?String(m.parent):null,reactions:m.reactions||[],attachments:m.attachments||[],deleted_at:m.deleted?(m.deleted_at||now):null,created_at:m.created_at||now,updated_at:now}));
   await upsert('messages',messageRows,'workspace_id,channel_id,id');
   await upsert('tasks',(snapshot.tasks||[]).filter(t=>!t.cloud).map(t=>({workspace_id:id,id:String(t.id),channel_id:String(t.channel),source_message_id:t.source||null,title:String(t.text||''),status:['To do','Doing','Done'].includes(t.status)?t.status:'To do',created_by:active.user.id,updated_at:now})));
+  return readWorkspace(snapshot,active,id);
+ }
+ async function readWorkspace(snapshot,active,id){
   const q='&workspace_id=eq.'+encodeURIComponent(id);
   const [rc,rm,rt]=await Promise.all([rest('channels','select=id,name,description'+q+'&order=created_at.asc'),rest('messages','select=id,channel_id,author_id,author_name,body,parent_id,reactions,attachments,deleted_at,created_at,updated_at'+q+'&order=created_at.asc'),rest('tasks','select=id,channel_id,source_message_id,title,status'+q+'&order=created_at.asc')]);
   const channels=new Map((snapshot.channels||[]).map(c=>[c.id,c]));for(const c of rc||[])channels.set(c.id,{...channels.get(c.id),id:c.id,name:c.name,description:c.description,icon:'hash'});
@@ -40,6 +43,11 @@ export function createPulseCloud({url=import.meta.env?.VITE_SUPABASE_URL||'',ano
   const tasks=new Map((snapshot.tasks||[]).map(t=>[t.id,t]));for(const t of rt||[])tasks.set(t.id,{id:t.id,channel:t.channel_id,source:t.source_message_id,text:t.title,status:t.status,cloud:true});
   return{workspaceId:id,channels:[...channels.values()],messages:[...messages.values()],tasks:[...tasks.values()]};
  }
+ async function pullWorkspace(snapshot){
+  const active=await getSession();if(!active?.user?.id)throw new Error('Sign in before loading the cloud workspace.');
+  const id=await ensureWorkspace();return readWorkspace(snapshot,active,id);
+ }
+
  async function uploadFile(file,channelId){
   const active=await getSession();if(!active?.user?.id)throw new Error('Sign in before uploading files.');if(!(file instanceof Blob))throw new Error('Choose a valid file.');if(file.size>MAX_FILE_BYTES)throw new Error('Files must be 25 MB or smaller.');if(!ALLOWED_FILES.has(file.type))throw new Error('This file type is not allowed.');
   const id=await ensureWorkspace(),name=String(file.name||'attachment').normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g,'_').slice(0,100)||'attachment',path=id+'/'+active.user.id+'/'+crypto.randomUUID()+'-'+name;
@@ -53,5 +61,5 @@ export function createPulseCloud({url=import.meta.env?.VITE_SUPABASE_URL||'',ano
   if(!value?.endpoint||!value?.keys?.p256dh||!value?.keys?.auth)throw new Error('The browser returned an incomplete push subscription.');
   await rest('push_subscriptions','on_conflict=endpoint',{method:'POST',body:{user_id:active.user.id,endpoint:value.endpoint,p256dh:value.keys.p256dh,auth_secret:value.keys.auth,updated_at:new Date().toISOString()},headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});return true;
  }
- return{configured,get session(){return session},get workspaceId(){return workspaceId},signUp:(email,password,displayName='Pulse member')=>auth('signup',{email,password,data:{display_name:displayName}}),signIn:(email,password)=>auth('token?grant_type=password',{email,password}),signOut:async()=>{try{if(session?.access_token)await request('/auth/v1/logout',{method:'POST',token:session.access_token})}finally{saveSession(null);saveWorkspaceId('')}},getSession,refreshSession,syncWorkspace,uploadFile,savePushSubscription,setWorkspaceId:saveWorkspaceId};
+ return{configured,get session(){return session},get workspaceId(){return workspaceId},signUp:(email,password,displayName='Pulse member')=>auth('signup',{email,password,data:{display_name:displayName}}),signIn:(email,password)=>auth('token?grant_type=password',{email,password}),signOut:async()=>{try{if(session?.access_token)await request('/auth/v1/logout',{method:'POST',token:session.access_token})}finally{saveSession(null);saveWorkspaceId('')}},getSession,refreshSession,syncWorkspace,pullWorkspace,uploadFile,savePushSubscription,setWorkspaceId:saveWorkspaceId};
 }
