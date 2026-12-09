@@ -48,6 +48,8 @@ export function parseWorkspaceBackup(raw) {
   }
 
   if (!isRecord(parsed)) throw new Error('Backup must contain a JSON object.');
+  if (parsed.format !== undefined && parsed.format !== 'pulse-chat-workspace') throw new Error('This is not a Pulse Chat workspace backup.');
+  if (parsed.schemaVersion !== undefined && parsed.schemaVersion !== 1) throw new Error('This backup version is not supported.');
   const source = parsed.format === 'pulse-chat-workspace' ? parsed.workspace : parsed;
   if (!isRecord(source)) throw new Error('Workspace data is missing.');
   const channels = requireRecords(source.channels, 'channels', MAX_CHANNELS);
@@ -66,12 +68,16 @@ export function parseWorkspaceBackup(raw) {
   const messageIds = new Set();
   for (const message of messages) {
     requireText(message.id, 'message ID', 160);
+    if (messageIds.has(message.id)) throw new Error('Backup contains duplicate message IDs.');
+    messageIds.add(message.id);
+  }
+  for (const message of messages) {
     requireText(message.channel, 'message channel', 120);
     requireText(message.text, 'message text');
     if (!channelIds.has(message.channel)) throw new Error('A message refers to a channel that does not exist.');
-    if (messageIds.has(message.id)) throw new Error('Backup contains duplicate message IDs.');
-    messageIds.add(message.id);
-    if (message.parent && !messages.some(item => item.id === message.parent)) {
+  }
+  for (const message of messages) {
+    if (message.parent && !messageIds.has(message.parent)) {
       throw new Error('A thread reply refers to a message that does not exist.');
     }
   }
