@@ -28,3 +28,41 @@ self.addEventListener('fetch', event => {
     event.respondWith(caches.match(request).then(response => response || fetch(request)));
   }
 });
+
+
+self.addEventListener('message', event => {
+  if (event.data?.type !== 'PULSE_LOCAL_NOTIFICATION') return;
+  const { title, options } = event.data;
+  event.waitUntil(self.registration.showNotification(title || 'Pulse Chat', options || {}));
+});
+
+self.addEventListener('push', event => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch {
+    payload = { body: event.data?.text?.() || 'You have a new message.' };
+  }
+  event.waitUntil(self.registration.showNotification(payload.title || 'Pulse Chat', {
+    body: payload.body || 'You have a new message.',
+    icon: payload.icon || '/favicon.png',
+    badge: payload.badge || '/favicon.png',
+    tag: payload.tag || 'pulse-chat-push',
+    data: { url: payload.url || '/' },
+    renotify: false
+  }));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || '/', self.location.origin).href;
+  event.waitUntil((async () => {
+    const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clientsList) {
+      if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+        await client.focus();
+        client.postMessage({ type: 'PULSE_NOTIFICATION_OPEN', url: target });
+        return;
+      }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target);
+  })());
+});
