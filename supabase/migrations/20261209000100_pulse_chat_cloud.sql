@@ -105,6 +105,7 @@ create table if not exists public.tasks (
   source_message_id text,
   title text not null check (char_length(title) between 1 and 20000),
   status text not null default 'To do' check (status in ('To do','Doing','Done')),
+  deleted_at timestamptz,
   created_by uuid not null references auth.users(id) on delete restrict,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
