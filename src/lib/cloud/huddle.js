@@ -1,12 +1,12 @@
 const ICE_SERVERS=[{urls:'stun:stun.l.google.com:19302'}];
-export async function createVoiceHuddle({realtime,userId,displayName='Pulse member',onState=()=>{},onRemoteStream=()=>{},mediaDevices=globalThis.navigator?.mediaDevices,PeerConnection=globalThis.RTCPeerConnection}={}){
- if(!realtime?.connected)throw new Error('Connect to the workspace realtime channel before starting a huddle.');
+export async function createVoiceHuddle({realtime,userId,channelId,displayName='Pulse member',onState=()=>{},onRemoteStream=()=>{},mediaDevices=globalThis.navigator?.mediaDevices,PeerConnection=globalThis.RTCPeerConnection}={}){
+ if(!realtime?.connected)throw new Error('Connect to the workspace realtime channel before starting a huddle.');\n if(!channelId)throw new Error('Choose a channel before starting a huddle.');
  if(!mediaDevices?.getUserMedia)throw new Error('Microphone access is unavailable in this browser or device.');
  if(!PeerConnection)throw new Error('This browser does not support WebRTC voice calls.');
  const localStream=await mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
  const peers=new Map(),remoteAudio=new Map();let muted=false,closed=false;
  const state=()=>onState({active:!closed,muted,participants:peers.size+1});
- const signal=(to,kind,data={})=>realtime.sendBroadcast('huddle-signal',{from:userId,to,kind,...data});
+ const signal=(to,kind,data={})=>realtime.sendBroadcast('huddle-signal',{channelId,from:userId,to,kind,...data});
  function removePeer(peerId){
   const peer=peers.get(peerId);if(peer){peer.close();peers.delete(peerId)}
   const audio=remoteAudio.get(peerId);if(audio){audio.pause();audio.srcObject=null;remoteAudio.delete(peerId)}
@@ -36,9 +36,9 @@ export async function createVoiceHuddle({realtime,userId,displayName='Pulse memb
    const peer=await createPeer(peerId);if(!peer)return;
    try{const offer=await peer.createOffer();await peer.setLocalDescription(offer);signal(peerId,'offer',{description:peer.localDescription})}catch{removePeer(peerId)}
   }
-  if(event.event==='huddle-leave'){const peerId=event.payload?.userId;if(peerId)removePeer(peerId)}
+  if(event.event==='huddle-leave'){if(event.payload?.channelId!==channelId)return;const peerId=event.payload?.userId;if(peerId)removePeer(peerId)}
   if(event.event!=='huddle-signal')return;
-  const data=event.payload||{};if(data.to!==userId||!data.from||data.from===userId)return;
+  const data=event.payload||{};if(data.channelId!==channelId||data.to!==userId||!data.from||data.from===userId)return;
   try{
    if(data.kind==='offer'){
     const peer=await createPeer(data.from);if(!peer)return;
@@ -59,7 +59,7 @@ export async function createVoiceHuddle({realtime,userId,displayName='Pulse memb
   get muted(){return muted},
   toggleMute(){muted=!muted;for(const track of localStream.getAudioTracks())track.enabled=!muted;state();return muted},
   leave(){
-   if(closed)return;closed=true;realtime.sendBroadcast('huddle-leave',{userId});unsubscribe();
+   if(closed)return;closed=true;realtime.sendBroadcast('huddle-leave',{userId,channelId});unsubscribe();
    for(const id of [...peers.keys()])removePeer(id);
    for(const track of localStream.getTracks())track.stop();
    for(const audio of remoteAudio.values()){audio.pause();audio.srcObject=null}
