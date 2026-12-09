@@ -9,28 +9,15 @@
   import { createVoiceHuddle } from '#lib/cloud/huddle.js';
   import { enableWebPush, requestNotificationPermission, notifyIncomingMessage } from '#lib/cloud/notifications.js';
 
-  const initialChannels = [
-    {id:'general', name:'general', description:'A little bit of everything, all in one place.', icon:'hash'},
-    {id:'announcements', name:'announcements', description:'The important things, in one place.', icon:'hash'},
-    {id:'design-studio', name:'design-studio', description:'A space for ideas, feedback, and everything in between.', icon:'hash'},
-    {id:'product', name:'product', description:'Building what comes next, together.', icon:'hash'},
-    {id:'random', name:'random', description:'The watercooler of the internet.', icon:'hash'}
-  ];
-  const seed = [
-    {id:'m1', channel:'general', author:'Maya Chen', avatar:'MC', color:'peach', time:'9:14 AM', text:'Good morning, team! ☀️ Hope everyone had a restful weekend. Excited to kick off another great week together!', reactions:[{emoji:'☀️',count:4},{emoji:'🙌',count:3}], replies:2},
-    {id:'m2', channel:'general', author:'Alex Rivera', avatar:'AR', color:'purple', time:'9:28 AM', text:'Morning everyone! Just a quick reminder that our weekly sync is at 10:30. Bring your updates and anything you need a hand with.', reactions:[{emoji:'👍',count:5},{emoji:'💜',count:2}]},
-    {id:'m3', channel:'general', author:'Jordan Lee', avatar:'JL', color:'yellow', time:'10:02 AM', text:'I’ve been working on a little something for the new project. Dropping a sneak peek here — would love to hear your thoughts! 👀', attachment:true, reactions:[{emoji:'🔥',count:6},{emoji:'✨',count:4}], replies:3},
-    {id:'m4', channel:'general', author:'Sam Taylor', avatar:'ST', color:'blue', time:'10:16 AM', text:'This is looking so good, Jordan! The colors are 🤌 Can’t wait to see where this goes.', reactions:[{emoji:'💯',count:2}]},
-    {id:'m5', channel:'design-studio', author:'Maya Chen', avatar:'MC', color:'peach', time:'Yesterday', text:'Welcome to the design studio! Share your work in progress and let’s make something great together. ✨', reactions:[{emoji:'💜',count:3}]}
-  ];
-  let channels = $state(initialChannels), messages = $state(seed), tasks = $state([]), savedMessageIds = $state([]), channelId = $state('general');
+  // Start empty: only member-created or cloud-synced content is shown.
+  let channels = $state([]), messages = $state([]), tasks = $state([]), savedMessageIds = $state([]), channelId = $state('');
   let draft = $state(''), searchQuery = $state(''), overlay = $state(''), threadId = $state(null), threadDraft = $state(''), showSidebar = $state(false), theme = $state('dark'), toast = $state(''), isOnline = $state(true), searchOpen = $state(false), newChannel = $state(''), editId = $state(null), editText = $state(''), showEmoji = $state(false), composerEl, messagesEl;
   let loaded = $state(false), storageMode = $state('loading'), toastTimer;
   const cloud = createPulseCloud();
   let cloudSession = $state(null), cloudStatus = $state(cloud.configured() ? 'not-signed-in' : 'not-configured');
   let authEmail = $state(''), authPassword = $state(''), displayName = $state(''), authMode = $state('signin');
   let realtime, huddle, cloudSyncTimer, lastCloudFingerprint = '', attachments = $state([]), huddleState = $state({active:false,muted:false,participants:1});
-  let channel = $derived(channels.find(c=>c.id===channelId) || channels[0]);
+  let channel = $derived(channels.find(c=>c.id===channelId) || {id:'',name:'No channel selected',description:'Create a channel to start a real conversation.',icon:'hash'});
   let channelMessages = $derived(messages.filter(m=>m.channel===channelId && !m.parent && !m.deleted));
   let thread = $derived(messages.find(m=>m.id===threadId));
   let threadReplies = $derived(messages.filter(m=>m.parent===threadId && !m.deleted));
@@ -42,11 +29,20 @@
         let saved = await loadWorkspace();
         if (!saved) { try { saved = JSON.parse(localStorage.getItem('pulse-chat-v1') || 'null'); } catch {} }
         if (!active) return;
-        if (saved) { channels=saved.channels || channels; messages=saved.messages || messages; tasks=saved.tasks || []; savedMessageIds=saved.savedMessageIds || []; theme=saved.theme || 'dark'; }
+        if (saved) {
+          channels=saved.channels || []; messages=(saved.messages || []).filter(m=>!['m1','m2','m3','m4','m5'].includes(m.id));
+          tasks=saved.tasks || []; savedMessageIds=saved.savedMessageIds || []; theme=saved.theme || 'dark';
+          // Remove the old sample-only channels and sample direct-message contacts when they have no real content.
+          const sampleChannels=new Set(['announcements','design-studio','product','random']);
+          const activeChannelIds=new Set(messages.filter(m=>!m.deleted).map(m=>m.channel));
+          channels=channels.filter(c=>!sampleChannels.has(c.id)||activeChannelIds.has(c.id));
+          channels=channels.filter(c=>!/^dm-(maya-chen|alex-rivera|jordan-lee|sam-taylor)$/.test(c.id));
+          if(!channels.some(c=>c.id===channelId))channelId=channels[0]?.id||'';
+        }
         storageMode='indexeddb';
       } catch (error) {
         console.error('IndexedDB unavailable', error);
-        try { const saved=JSON.parse(localStorage.getItem('pulse-chat-v1') || 'null'); if(saved){channels=saved.channels || channels;messages=saved.messages || messages;tasks=saved.tasks || [];savedMessageIds=saved.savedMessageIds || [];theme=saved.theme || 'dark'} storageMode='localstorage'; }
+        try { const saved=JSON.parse(localStorage.getItem('pulse-chat-v1') || 'null'); if(saved){channels=saved.channels || [];messages=(saved.messages || []).filter(m=>!['m1','m2','m3','m4','m5'].includes(m.id));tasks=saved.tasks || [];savedMessageIds=saved.savedMessageIds || [];theme=saved.theme || 'dark';const sampleChannels=new Set(['announcements','design-studio','product','random']);const activeChannelIds=new Set(messages.filter(m=>!m.deleted).map(m=>m.channel));channels=channels.filter(c=>(!sampleChannels.has(c.id)||activeChannelIds.has(c.id))&&!/^dm-(maya-chen|alex-rivera|jordan-lee|sam-taylor)$/.test(c.id));channelId=channels[0]?.id||''} storageMode='localstorage'; }
         catch { storageMode='unavailable'; }
       }
       loaded=true;
@@ -174,12 +170,12 @@
       else console.warn('Push delivery failed',error);
     }
   }
-  async function send(){let text=draft.trim(); if(!text&&!attachments.length)return; if(text==='/shrug') text='¯\\_(ツ)_/¯'; const outgoing={id:uid(),channel:channelId,author:'You',avatar:'YO',color:'green',time:timeNow(),created_at:new Date().toISOString(),text,reactions:[],attachments:[...attachments]};messages=[...messages,outgoing];draft='';attachments=[];await tick();messagesEl?.scrollTo({top:messagesEl.scrollHeight,behavior:'smooth'});composerEl?.focus();void publishMessage(outgoing)}
+  async function send(){if(!channels.some(c=>c.id===channelId)){notify('Create a channel before sending a message.');return}let text=draft.trim(); if(!text&&!attachments.length)return; if(text==='/shrug') text='¯\\_(ツ)_/¯'; const outgoing={id:uid(),channel:channelId,author:'You',avatar:'YO',color:'green',time:timeNow(),created_at:new Date().toISOString(),text,reactions:[],attachments:[...attachments]};messages=[...messages,outgoing];draft='';attachments=[];await tick();messagesEl?.scrollTo({top:messagesEl.scrollHeight,behavior:'smooth'});composerEl?.focus();void publishMessage(outgoing)}
   async function sendReply(){if(!threadDraft.trim())return;const outgoing={id:uid(),channel:thread.channel,parent:threadId,author:'You',avatar:'YO',color:'green',time:timeNow(),created_at:new Date().toISOString(),text:threadDraft.trim(),reactions:[]};messages=[...messages,outgoing];threadDraft='';void publishMessage(outgoing)}
   function react(id,emoji){ messages=messages.map(m=>{if(m.id!==id)return m;let reactions=[...(m.reactions||[])];let i=reactions.findIndex(r=>r.emoji===emoji); if(i<0)reactions.push({emoji,count:1,mine:true}); else if(reactions[i].mine){reactions[i]={...reactions[i],count:reactions[i].count-1,mine:false};reactions=reactions.filter(r=>r.count>0)} else reactions[i]={...reactions[i],count:reactions[i].count+1,mine:true};return {...m,reactions}}) }
   function addTask(m){if(tasks.some(t=>t.source===m.id)){notify('Already on your board');return} tasks=[...tasks,{id:uid(),source:m.id,channel:m.channel,text:m.text,status:'To do'}];notify('Added to Pulse Board')}
   function toggleSaved(id){const wasSaved=savedMessageIds.includes(id);savedMessageIds=wasSaved?savedMessageIds.filter(savedId=>savedId!==id):[...savedMessageIds,id];notify(wasSaved?'Removed from saved items':'Saved for later')}
-  function addChannel(){const name=newChannel.trim().toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-|-$/g,'');if(!name)return;if(channels.some(c=>c.id===name)){notify('Channel already exists');return}channels=[...channels,{id:name,name,description:'A new space for your team.',icon:'hash'}];channelId=name;newChannel='';overlay='';notify('Channel created locally')}
+  function addChannel(){const name=newChannel.trim().toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-|-$/g,'');if(!name)return;if(channels.some(c=>c.id===name)){notify('Channel already exists');return}channels=[...channels,{id:name,name,description:'A workspace channel.',icon:'hash'}];channelId=name;newChannel='';overlay='';notify(cloudSession?'Channel created and will sync to your workspace':'Channel created on this device. Sign in to share it with your team.')}
   function exportData(){const snapshot={channels,messages,tasks,savedMessageIds,theme};const blob=new Blob([JSON.stringify(createWorkspaceBackup(snapshot),null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='pulse-chat-workspace.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
   async function importData(event){const input=event.currentTarget;const file=input.files?.[0];if(!file)return;try{if(file.size>5*1024*1024)throw new Error('Choose a backup smaller than 5 MB.');const data=parseWorkspaceBackup(await file.text());if(!window.confirm('Replace this device workspace with the imported backup? Export your current workspace first if you want to keep a copy.'))return;channels=data.channels;messages=data.messages;tasks=data.tasks;savedMessageIds=data.savedMessageIds;theme=data.theme;if(!channels.some(c=>c.id===channelId))channelId=channels[0].id;threadId=null;notify('Workspace backup imported');overlay='';}catch(error){notify('Import failed: '+error.message);}finally{input.value='';}}
   function selectChannel(id){channelId=id;threadId=null;showSidebar=false;overlay='';}
@@ -190,7 +186,7 @@
 <svelte:head><title>Pulse — your space to connect</title><meta name="description" content="A calmer place for your team to connect." /></svelte:head>
 <div class:light={theme==='light'} class="app-shell">
   <aside class:show={showSidebar} class="sidebar">
-    <div class="workspace"><div class="workspace-logo"><span>✳</span></div><div class="workspace-name"><strong>Acme Studio</strong><small>{cloudSession ? 'Shared cloud workspace' : 'Local demo workspace'}</small></div><button class="icon-btn workspace-chevron" aria-label="Workspace options" onclick={()=>overlay='workspace'}><ChevronDown size={16}/></button></div>
+    <div class="workspace"><div class="workspace-logo"><span>✳</span></div><div class="workspace-name"><strong>Pulse Chat</strong><small>{cloudSession ? 'Connected workspace' : 'Local device workspace'}</small></div><button class="icon-btn workspace-chevron" aria-label="Workspace options" onclick={()=>overlay='workspace'}><ChevronDown size={16}/></button></div>
     <button class="sidebar-search" onclick={()=>searchOpen=true}><Search size={16}/><span>Search anything</span><kbd>⌘ K</kbd></button>
     <div class="sidebar-scroll">
       <div class="sidebar-label"><span>WORKSPACE</span></div>
@@ -203,13 +199,10 @@
       {/each}
       <button class="add-channel" onclick={()=>overlay='new-channel'}><Plus size={16}/> Add channels</button>
       <div class="section-title direct-title"><span><ChevronDown size={13}/> DIRECT MESSAGES</span><button aria-label="About direct messages" onclick={()=>notify('Direct messaging is not connected yet')}><Plus size={16}/></button></div>
-      <button class="person" onclick={()=>openDM('maya-chen','Maya Chen')}><span class="avatar tiny peach">MC<i></i></span><span>Maya Chen</span></button>
-      <button class="person" onclick={()=>openDM('alex-rivera','Alex Rivera')}><span class="avatar tiny purple">AR<i></i></span><span>Alex Rivera</span></button>
-      <button class="person" onclick={()=>openDM('jordan-lee','Jordan Lee')}><span class="avatar tiny yellow">JL<i></i></span><span>Jordan Lee</span></button>
-      <button class="person" onclick={()=>openDM('sam-taylor','Sam Taylor')}><span class="avatar tiny blue">ST<i></i></span><span>Sam Taylor</span></button>
+      <div class="empty-chat">{cloudSession ? 'No direct conversations yet.' : 'Sign in to see real workspace members.'}</div>
       <div class="invite-card"><div class="invite-art">✳</div><strong>Better together.</strong><p>Great conversations start with great people.</p><button onclick={()=>{navigator.clipboard?.writeText(location.href);notify('Page link copied')}}>Invite your team <ArrowRight size={13}/></button></div>
     </div>
-    <button class="profile" onclick={()=>overlay='settings'}><span class="avatar green">YO<i></i></span><span class="profile-name"><strong>You</strong><small>In your workspace</small></span><MoreHorizontal size={18}/></button>
+    <button class="profile" onclick={()=>overlay='settings'}><span class="avatar green">{cloudSession ? (cloudSession.user.user_metadata?.display_name || cloudSession.user.email || 'U').slice(0,2).toUpperCase() : 'G'}<i></i></span><span class="profile-name"><strong>{cloudSession ? (cloudSession.user.user_metadata?.display_name || cloudSession.user.email) : 'Guest'}</strong><small>{cloudSession ? 'Signed in' : 'Not signed in'}</small></span><MoreHorizontal size={18}/></button>
   </aside>
   <main class="main">
     <header class="topbar"><button class="icon-btn mobile-menu" aria-label="Open sidebar" onclick={()=>showSidebar=!showSidebar}><Menu size={20}/></button><div class="header-title"><span class="header-hash">#</span><div><strong>{channel.name}</strong><small>{channel.description}</small></div><ChevronDown size={15}/></div><div class="header-actions"><button class="icon-btn" title="Search" onclick={()=>searchOpen=true}><Search size={19}/></button><button class="icon-btn" title="Notifications" onclick={()=>overlay='activity'}><Bell size={19}/></button><span class="header-divider"></span><button class="huddle-btn" onclick={()=>huddle?overlay='huddle':cloudSession?startHuddle():overlay='huddle'}><Headphones size={16}/><span>Huddle</span></button><button class="icon-btn more-top" title="Channel options" onclick={()=>overlay='channel-options'}><MoreHorizontal size={20}/></button></div></header>
@@ -244,7 +237,7 @@
       <div class="setting-row"><span><strong>Appearance</strong><small>Choose your preferred theme</small></span><button class="outline-btn" onclick={()=>theme=theme==='dark'?'light':'dark'}>{theme==='dark'?'☀ Daylight':'☾ Dark'}</button></div><div class="setting-row"><span><strong>Export workspace</strong><small>Download a versioned JSON backup</small></span><button class="outline-btn" onclick={exportData}><Download size={15}/> Export</button></div><div class="setting-row"><span><strong>Import workspace</strong><small>Restore a Pulse Chat JSON backup (up to 5 MB)</small></span><button class="outline-btn" onclick={()=>document.getElementById('workspace-import')?.click()}><Download size={15}/> Import</button><input id="workspace-import" class="file-input" type="file" accept="application/json,.json" onchange={importData}/></div><div class="notice">Local storage remains available offline. Sign in to sync messages, channels and tasks across devices. File uploads require a signed-in workspace.</div>
     {:else if overlay==='huddle'}<div class="huddle-illustration"><Headphones size={32}/></div>{#if huddleState.active}<p>Voice huddle is active · {huddleState.participants} participant{huddleState.participants===1?'':'s'} connected. Keep this window open while you talk.</p><div class="setting-row"><span><strong>Microphone</strong><small>{huddleState.muted?'Muted':'Live'}</small></span><button class="outline-btn" onclick={()=>{const muted=huddle?.toggleMute();huddleState={...huddleState,muted}}}>{huddleState.muted?'Unmute':'Mute'}</button></div><button class="primary danger" onclick={()=>{leaveHuddle();overlay=''}}>Leave huddle</button>{:else}<p>Start an audio huddle in this channel. Sign in first, then allow microphone access when your browser asks.</p><button class="primary" disabled={!cloudSession||cloudStatus!=='connected'} onclick={startHuddle}>Start voice huddle <Headphones size={16}/></button>{/if}
     {:else if overlay==='activity'}<p>A little breathing room for your team's latest conversations.</p><div class="summary-box"><Sparkles size={19}/><div><strong>On-device catch-up</strong><p>{summarize(channelMessages.map(m=>({id:m.id,text:m.text})),3).map(s=>s.text).join(' ') || 'Nothing to catch up on yet. Start a conversation!'}</p><small>Extractive summary · runs on this device</small></div></div>
-    {:else if overlay==='channel-options'}<p>#{channel.name} · {channel.description}</p><div class="notice">Messages in this demo workspace are stored on this device only. Seeded people and conversations are examples, not live members.</div><button class="outline-btn" onclick={exportData}><Download size={15}/> Export workspace</button>
+    {:else if overlay==='channel-options'}<p>#{channel.name} · {channel.description}</p><div class="notice">Only messages and members created in your signed-in workspace are real shared data. Guest content stays on this device.</div><button class="outline-btn" onclick={exportData}><Download size={15}/> Export workspace</button>
     {:else if overlay==='saved'}<p>Messages you bookmark stay in this workspace on this device.</p>{#if !savedMessageIds.length}<div class="notice">No saved messages yet. Use the bookmark icon on a message to keep it here.</div>{:else}{#each messages.filter(m=>savedMessageIds.includes(m.id)) as savedMessage}<button class="result" onclick={()=>{selectChannel(savedMessage.channel);overlay=''}}><span class="quick-icon lavender"><Bookmark size={15}/></span><span><strong>{savedMessage.text}</strong><small>{savedMessage.author} · #{savedMessage.channel}</small></span><ArrowRight size={16}/></button>{/each}{/if}
     {:else}<p>A calmer place for your team to connect. This workspace is local to your device.</p><button class="outline-btn" onclick={()=>overlay='settings'}><Settings size={16}/> Settings</button>{/if}
   </div></div>{/if}
