@@ -37,8 +37,8 @@ export function createPushHandler({fetchImpl=globalThis.fetch,webPushImpl=webPus
     const serviceKey=env.SUPABASE_SERVICE_ROLE_KEY||'';
     const publicKey=env.WEB_PUSH_PUBLIC_KEY||'';
     const privateKey=env.WEB_PUSH_PRIVATE_KEY||'';
-    const subject=env.WEB_PUSH_SUBJECT||'mailto:admin@example.com';
-    if(!supabaseUrl||!anonKey||!serviceKey||!publicKey||!privateKey){
+    const subject=env.WEB_PUSH_SUBJECT||'';
+    if(!supabaseUrl||!anonKey||!serviceKey||!publicKey||!privateKey||!subject){
       return send(res,503,{error:'Push delivery is not configured on this deployment.'});
     }
 
