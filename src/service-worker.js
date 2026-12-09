@@ -42,14 +42,18 @@ self.addEventListener('push', event => {
   try { payload = event.data ? event.data.json() : {}; } catch {
     payload = { body: event.data?.text?.() || 'You have a new message.' };
   }
-  event.waitUntil(self.registration.showNotification(payload.title || 'Pulse Chat', {
-    body: payload.body || 'You have a new message.',
-    icon: payload.icon || '/pulse-icon.svg',
-    badge: payload.badge || '/pulse-icon.svg',
-    tag: payload.tag || 'pulse-chat-push',
-    data: { url: payload.url || '/' },
-    renotify: false
-  }));
+  event.waitUntil((async () => {
+    const openClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (openClients.some(client => client.visibilityState === 'visible')) return;
+    await self.registration.showNotification(payload.title || 'Pulse Chat', {
+      body: payload.body || 'You have a new message.',
+      icon: payload.icon || '/pulse-icon.svg',
+      badge: payload.badge || '/pulse-icon.svg',
+      tag: payload.tag || 'pulse-chat-push',
+      data: { url: payload.url || '/' },
+      renotify: false
+    });
+  })());
 });
 
 self.addEventListener('notificationclick', event => {
