@@ -1,6 +1,7 @@
 const ICE_SERVERS=[{urls:'stun:stun.l.google.com:19302'}];
 export async function createVoiceHuddle({realtime,userId,channelId,displayName='Pulse member',onState=()=>{},onRemoteStream=()=>{},mediaDevices=globalThis.navigator?.mediaDevices,PeerConnection=globalThis.RTCPeerConnection}={}){
- if(!realtime?.connected)throw new Error('Connect to the workspace realtime channel before starting a huddle.');\n if(!channelId)throw new Error('Choose a channel before starting a huddle.');
+ if(!realtime?.connected)throw new Error('Connect to the workspace realtime channel before starting a huddle.');
+ if(!channelId)throw new Error('Choose a channel before starting a huddle.');
  if(!mediaDevices?.getUserMedia)throw new Error('Microphone access is unavailable in this browser or device.');
  if(!PeerConnection)throw new Error('This browser does not support WebRTC voice calls.');
  const localStream=await mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
