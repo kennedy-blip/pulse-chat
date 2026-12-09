@@ -127,6 +127,7 @@
     try{huddle?.leave();huddle=null;realtime?.close();realtime=null;await cloud.signOut();cloudSession=null;cloudStatus='not-signed-in';lastCloudFingerprint='';notify('Signed out of cloud workspace')}catch(error){notify(error.message)}
   }
   async function startHuddle(){
+    if(huddle){overlay='huddle';return}
     if(!cloudSession?.access_token||!realtime?.connected){notify('Sign in and wait for realtime to connect before starting a huddle');return}
     try{huddle=await createVoiceHuddle({realtime,userId:cloudSession.user.id,channelId,displayName:cloudSession.user.user_metadata?.display_name||cloudSession.user.email,onState:value=>huddleState=value});overlay='huddle';notify('Voice huddle started')}
     catch(error){notify('Could not start huddle: '+error.message)}
@@ -211,7 +212,7 @@
     <button class="profile" onclick={()=>overlay='settings'}><span class="avatar green">YO<i></i></span><span class="profile-name"><strong>You</strong><small>In your workspace</small></span><MoreHorizontal size={18}/></button>
   </aside>
   <main class="main">
-    <header class="topbar"><button class="icon-btn mobile-menu" aria-label="Open sidebar" onclick={()=>showSidebar=!showSidebar}><Menu size={20}/></button><div class="header-title"><span class="header-hash">#</span><div><strong>{channel.name}</strong><small>{channel.description}</small></div><ChevronDown size={15}/></div><div class="header-actions"><button class="icon-btn" title="Search" onclick={()=>searchOpen=true}><Search size={19}/></button><button class="icon-btn" title="Notifications" onclick={()=>overlay='activity'}><Bell size={19}/></button><span class="header-divider"></span><button class="huddle-btn" onclick={()=>cloudSession?startHuddle():overlay='huddle'}><Headphones size={16}/><span>Huddle</span></button><button class="icon-btn more-top" title="Channel options" onclick={()=>overlay='channel-options'}><MoreHorizontal size={20}/></button></div></header>
+    <header class="topbar"><button class="icon-btn mobile-menu" aria-label="Open sidebar" onclick={()=>showSidebar=!showSidebar}><Menu size={20}/></button><div class="header-title"><span class="header-hash">#</span><div><strong>{channel.name}</strong><small>{channel.description}</small></div><ChevronDown size={15}/></div><div class="header-actions"><button class="icon-btn" title="Search" onclick={()=>searchOpen=true}><Search size={19}/></button><button class="icon-btn" title="Notifications" onclick={()=>overlay='activity'}><Bell size={19}/></button><span class="header-divider"></span><button class="huddle-btn" onclick={()=>huddle?overlay='huddle':cloudSession?startHuddle():overlay='huddle'}><Headphones size={16}/><span>Huddle</span></button><button class="icon-btn more-top" title="Channel options" onclick={()=>overlay='channel-options'}><MoreHorizontal size={20}/></button></div></header>
     <div class="content-row"><section class="conversation">
       <div class="chat-scroll" bind:this={messagesEl}>
         <div class="channel-intro"><div class="intro-icon"><Hash size={27}/></div><h1>Welcome to <span>#{channel.name}</span></h1><p>{channel.description} This is the beginning of your channel. Example conversations are shown below.</p><button onclick={()=>overlay='channel-options'}>View channel details <ArrowUpRight size={14}/></button></div>
