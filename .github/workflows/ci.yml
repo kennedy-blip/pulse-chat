@@ -21,34 +21,29 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
       - name: Install locked JavaScript dependencies
         run: npm ci
-
       - name: Enforce zero-TypeScript contract
         shell: bash
         run: |
-          if find . \\( -path ./node_modules -o -path ./.git -o -path ./.svelte-kit \\) -prune -o -type f \( -name '*.ts' -o -name '*.tsx' -o -name 'tsconfig.json' \) -print | grep -q .; then
-            echo "TypeScript files are forbidden by the Pulse Chat stack contract."
+          matches="$(find . -type f -not -path './node_modules/*' -not -path './.git/*' -not -path './.svelte-kit/*' -print | grep -E '(^|/)[^/]+\.(ts|tsx)$|(^|/)tsconfig\.json$' || true)"
+          if [ -n "$matches" ]; then
+            echo "TypeScript files are forbidden by the Pulse Chat stack contract:"
+            echo "$matches"
             exit 1
           fi
-
       - name: Run JavaScript and Python parity tests
         run: npm test
-
       - name: Run Python API tests
         run: python -m unittest discover -s tests -p 'test_*.py' -v
-
       - name: Build SvelteKit application
         run: npm run build
