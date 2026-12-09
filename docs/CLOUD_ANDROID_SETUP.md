@@ -66,13 +66,33 @@ production. This implementation has not yet been load-tested or security-audited
 
 ## 5. Notifications
 
-The service worker can display a local notification when a Realtime message
-arrives while the app is in the background and the user has granted notification
-permission. The migration includes a table for Web Push subscriptions and the
-service worker can receive Push API events, but a trusted server-side VAPID
-sender/FCM delivery service is not included yet. Therefore remote push delivery
-when the browser is closed is **not** enabled by this phase. Never put a VAPID
-private key or Firebase service-account credential in browser code.
+The service worker displays background message notifications. For remote Web
+Push delivery, the repository includes `api/push.js`: it verifies the signed-in
+Supabase user, checks workspace membership and message authorship, sends to
+registered workspace-member subscriptions, and removes expired endpoints.
+
+Generate a VAPID key pair with `npx web-push generate-vapid-keys`. Configure
+these Vercel environment variables:
+
+- `VITE_WEB_PUSH_PUBLIC_KEY` — public VAPID key exposed to the browser.
+- `WEB_PUSH_PUBLIC_KEY` — same public key, server-side.
+- `WEB_PUSH_PRIVATE_KEY` — private VAPID key, server-side only.
+- `WEB_PUSH_SUBJECT` — a contact URI such as `mailto:admin@example.com`.
+- `SUPABASE_URL` — Supabase project URL for the serverless function.
+- `SUPABASE_ANON_KEY` — public Supabase key used to validate the user's session.
+- `SUPABASE_SERVICE_ROLE_KEY` — server-only key used by the sender to read workspace members and subscriptions.
+- `PULSE_CHAT_ALLOWED_ORIGIN` — optional exact web origin allowed for cross-origin API calls.
+
+Also set `VITE_WEB_PUSH_PUBLIC_KEY` in the web build environment, then redeploy.
+Never expose the VAPID private key or Supabase service-role key in browser code
+or any `VITE_*` variable. Members must sign in and enable notifications on each
+device to register its subscription. The sender currently notifies all other
+workspace members (up to 250 recipients per message); per-channel mute rules
+and user notification preferences are not included.
+
+The Android WebView wrapper does not yet integrate native Firebase Cloud
+Messaging (FCM), so remote push behavior inside the APK needs a separate native
+notification integration and device testing.
 
 ## 6. Android APK
 
