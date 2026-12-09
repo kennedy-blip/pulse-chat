@@ -1,0 +1,24 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/health",
+      "destination": "/api/pulse_chat.py?path=health"
+    },
+    {
+      "source": "/api/search",
+      "destination": "/api/pulse_chat.py?path=search"
+    },
+    {
+      "source": "/api/summarize",
+      "destination": "/api/pulse_chat.py?path=summarize"
+    },
+    {
+      "source": "/api/crdt/merge",
+      "destination": "/api/pulse_chat.py?path=crdt/merge"
+    },
+    {
+      "source": "/api/sync",
+      "destination": "/api/pulse_chat.py?path=sync"
+    }
+  ]
+}

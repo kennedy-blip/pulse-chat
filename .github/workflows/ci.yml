@@ -1,0 +1,79 @@
+name: Pulse Chat CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pulse-chat-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify Svelte, JavaScript and Python
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Refresh npm lockfile
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            for attempt in 1 2 3; do
+              git fetch origin "$GITHUB_REF_NAME"
+              git reset --hard FETCH_HEAD
+              rm -f package-lock.json
+              npm install --package-lock-only --ignore-scripts
+              if git diff --quiet -- package-lock.json; then
+                exit 0
+              fi
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add package-lock.json
+              git commit -m "chore(deps): refresh npm lockfile"
+              if git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"; then
+                exit 0
+              fi
+            done
+            echo "Could not publish the refreshed lockfile after three attempts."
+            exit 1
+          else
+            rm -f package-lock.json
+            npm install --package-lock-only --ignore-scripts
+          fi
+      - name: Install locked JavaScript dependencies
+        run: npm ci
+      - name: Report locked dependency advisories
+        run: |
+          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || true
+          node -e 'const a=require(process.env.RUNNER_TEMP+"/npm-audit.json"); console.log("npm audit summary:", JSON.stringify(a.metadata?.vulnerabilities || {})); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(name+" | severity="+v.severity+" | direct="+v.isDirect+" | range="+v.range+" | fix="+JSON.stringify(v.fixAvailable)+" | via="+(v.via||[]).map(x=>typeof x==="string"?x:x.title).join("; "));'
+      - name: Enforce zero-TypeScript contract
+        shell: bash
+        run: |
+          matches="$(git ls-files -- '*.ts' '*.tsx' 'tsconfig.json')"
+          if [ -n "$matches" ]; then
+            echo "TypeScript files are forbidden by the Pulse Chat stack contract:"
+            echo "$matches"
+            exit 1
+          fi
+
+      - name: Run JavaScript and Python parity tests
+        run: npm test
+      - name: Run Python API tests
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Build SvelteKit application
+        run: npm run build

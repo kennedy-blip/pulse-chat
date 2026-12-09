@@ -1,0 +1,45 @@
+plugins { id 'com.android.application' }
+
+def webAppUrl = (System.getenv("PULSE_CHAT_WEB_URL") ?: "https://example.invalid").replace("\\", "").replace("\"", "")
+if (!webAppUrl.startsWith("https://")) throw new GradleException("PULSE_CHAT_WEB_URL must use HTTPS.")
+def hasSigning = System.getenv("PULSE_CHAT_KEYSTORE_FILE") != null
+
+android {
+    namespace 'com.pulsechat.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.pulsechat.app'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+        buildConfigField 'String', 'WEB_APP_URL', '"' + webAppUrl.replace('"', '') + '"'
+    }
+
+    buildFeatures { buildConfig true }
+
+    if (hasSigning) {
+        signingConfigs {
+            release {
+                storeFile file(System.getenv("PULSE_CHAT_KEYSTORE_FILE"))
+                storePassword System.getenv("PULSE_CHAT_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("PULSE_CHAT_KEY_ALIAS")
+                keyPassword System.getenv("PULSE_CHAT_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        debug { applicationIdSuffix '.debug'; versionNameSuffix '-debug' }
+        release {
+            minifyEnabled false
+            if (hasSigning) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

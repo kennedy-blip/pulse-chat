@@ -1,0 +1,103 @@
+name: Pulse Chat Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      web_url:
+        description: HTTPS URL of the deployed Pulse Chat web app
+        required: true
+        type: string
+      release_tag:
+        description: Optional release tag (for example v1.0.0); requires signing secrets
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Validate deployment URL
+        env:
+          PULSE_CHAT_WEB_URL: ${{ inputs.web_url }}
+        run: |
+          case "$PULSE_CHAT_WEB_URL" in
+            https://*) ;;
+            *) echo "The app URL must start with https://"; exit 1 ;;
+          esac
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android platform and build tools
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build debug APK
+        working-directory: android
+        env:
+          PULSE_CHAT_WEB_URL: ${{ inputs.web_url }}
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulse-chat-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Check release signing configuration
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          KEYSTORE: ${{ secrets.PULSE_CHAT_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.PULSE_CHAT_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PULSE_CHAT_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.PULSE_CHAT_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "A release tag was requested, but one or more Android signing secrets are missing."
+            exit 1
+          fi
+      - name: Decode private signing keystore
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PULSE_CHAT_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/pulse-chat-release.jks"
+          chmod 600 "$RUNNER_TEMP/pulse-chat-release.jks"
+      - name: Build signed release APK
+        if: ${{ inputs.release_tag != '' }}
+        working-directory: android
+        env:
+          PULSE_CHAT_WEB_URL: ${{ inputs.web_url }}
+          PULSE_CHAT_KEYSTORE_FILE: ${{ runner.temp }}/pulse-chat-release.jks
+          PULSE_CHAT_KEYSTORE_PASSWORD: ${{ secrets.PULSE_CHAT_KEYSTORE_PASSWORD }}
+          PULSE_CHAT_KEY_ALIAS: ${{ secrets.PULSE_CHAT_KEY_ALIAS }}
+          PULSE_CHAT_KEY_PASSWORD: ${{ secrets.PULSE_CHAT_KEY_PASSWORD }}
+        run: gradle --no-daemon :app:assembleRelease
+      - name: Upload signed release APK
+        if: ${{ inputs.release_tag != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulse-chat-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish signed Android release
+        if: ${{ inputs.release_tag != '' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag }}
+          name: Pulse Chat ${{ inputs.release_tag }}
+          files: android/app/build/outputs/apk/release/app-release.apk
+          generate_release_notes: true
