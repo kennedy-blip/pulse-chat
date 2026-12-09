@@ -1,10 +1,11 @@
-import { build, files, version } from '$service-worker';
+import { version } from '$app/env';
+import { assets, immutable } from '$app/manifest';
 const CACHE = `pulse-shell-${version}`;
-const assets = [...build, ...files];
+const cachedAssets = [...immutable, ...assets];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await cache.addAll(assets);
+    await cache.addAll(cachedAssets);
     // Cache the HTML entry point only if available. A failed shell request must not
     // prevent an otherwise valid service-worker update from installing.
     try { const response = await fetch('/'); if (response.ok) await cache.put('/', response); } catch {}
@@ -24,7 +25,7 @@ self.addEventListener('fetch', event => {
       try { const response = await fetch(request); if (response.ok && new URL(request.url).pathname === '/') await cache.put('/', response.clone()); return response; }
       catch { return (await cache.match('/')) || new Response('Pulse Chat is offline and the app shell has not been cached yet.', { status: 503, headers: { 'Content-Type': 'text/plain' } }); }
     })());
-  } else if (assets.includes(new URL(request.url).pathname)) {
+  } else if (cachedAssets.includes(new URL(request.url).pathname)) {
     event.respondWith(caches.match(request).then(response => response || fetch(request)));
   }
 });
