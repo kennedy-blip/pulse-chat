@@ -40,11 +40,23 @@ export function createPulseCloud({url=import.meta.env?.VITE_SUPABASE_URL||'',ano
   await upsert('tasks',(snapshot.tasks||[]).filter(t=>!t.cloud).map(t=>({workspace_id:id,id:String(t.id),channel_id:String(t.channel),source_message_id:t.source||null,title:String(t.text||''),status:['To do','Doing','Done'].includes(t.status)?t.status:'To do',deleted_at:t.deleted?(t.deleted_at||now):null,created_by:active.user.id,updated_at:now})));
   return readWorkspace(snapshot,active,id);
  }
+ async function signedFileUrl(path){
+  const cached=signedUrlCache.get(path);if(cached&&cached.expiresAt>Date.now()+60*60*1000)return cached.url;
+  const active=await getSession();if(!active?.access_token)throw new Error('Sign in to access shared files.');
+  const signed=await request('/storage/v1/object/sign/workspace-files/'+encodePath(path),{method:'POST',body:{expiresIn:604800},token:active.access_token});
+  const signedPath=signed?.signedURL||signed?.signedUrl;if(!signedPath)throw new Error('Could not refresh the shared file link.');
+  const fileUrl=signedPath.startsWith('http')?signedPath:base+'/storage/v1'+(signedPath.startsWith('/')?signedPath:'/'+signedPath);
+  signedUrlCache.set(path,{url:fileUrl,expiresAt:Date.now()+6*24*60*60*1000});return fileUrl;
+ }
  async function readWorkspace(snapshot,active,id){
   const q='&workspace_id=eq.'+encodeURIComponent(id);
   const [rc,rm,rt]=await Promise.all([rest('channels','select=id,name,description'+q+'&order=created_at.asc'),rest('messages','select=id,channel_id,author_id,author_name,body,parent_id,reactions,attachments,deleted_at,created_at,updated_at'+q+'&order=created_at.asc'),rest('tasks','select=id,channel_id,source_message_id,title,status,created_by,updated_at,deleted_at'+q+'&order=created_at.asc')]);
   const channels=new Map((snapshot.channels||[]).map(c=>[c.id,c]));for(const c of rc||[])channels.set(c.id,{...channels.get(c.id),id:c.id,name:c.name,description:c.description,icon:'hash'});
-  const messages=new Map((snapshot.messages||[]).map(m=>[m.id,m]));for(const m of rm||[])messages.set(m.id,{id:m.id,channel:m.channel_id,author_id:m.author_id,author:m.author_id===active.user.id?'You':m.author_name,author_name:m.author_name,avatar:initials(m.author_name),color:m.author_id===active.user.id?'green':'purple',time:new Date(m.created_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),created_at:m.created_at,updated_at:m.updated_at,text:m.body,parent:m.parent_id||undefined,reactions:m.reactions||[],attachments:m.attachments||[],deleted:Boolean(m.deleted_at),deleted_at:m.deleted_at,cloud:true});
+  const messages=new Map((snapshot.messages||[]).map(m=>[m.id,m]));
+  for(const m of rm||[]){
+   const files=await Promise.all((m.attachments||[]).map(async file=>file?.path?{...file,url:await signedFileUrl(file.path).catch(()=>file.url)}:file));
+   messages.set(m.id,{id:m.id,channel:m.channel_id,author_id:m.author_id,author:m.author_id===active.user.id?'You':m.author_name,author_name:m.author_name,avatar:initials(m.author_name),color:m.author_id===active.user.id?'green':'purple',time:new Date(m.created_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),created_at:m.created_at,updated_at:m.updated_at,text:m.body,parent:m.parent_id||undefined,reactions:m.reactions||[],attachments:files,deleted:Boolean(m.deleted_at),deleted_at:m.deleted_at,cloud:true});
+  }
   const tasks=new Map((snapshot.tasks||[]).map(t=>[t.id,t]));for(const t of rt||[])tasks.set(t.id,{id:t.id,channel:t.channel_id,source:t.source_message_id,text:t.title,status:t.status,created_by:t.created_by,updated_at:t.updated_at,deleted:Boolean(t.deleted_at),deleted_at:t.deleted_at,cloud:true});
   return{workspaceId:id,channels:[...channels.values()],messages:[...messages.values()],tasks:[...tasks.values()]};
  }
@@ -59,7 +71,9 @@ export function createPulseCloud({url=import.meta.env?.VITE_SUPABASE_URL||'',ano
   await request('/storage/v1/object/workspace-files/'+encodePath(path),{method:'POST',body:file,raw:true,token:active.access_token,headers:{'Content-Type':file.type,'x-upsert':'false'}});
   const signed=await request('/storage/v1/object/sign/workspace-files/'+encodePath(path),{method:'POST',body:{expiresIn:604800},token:active.access_token});
   const signedPath=signed?.signedURL||signed?.signedUrl;if(!signedPath)throw new Error('File uploaded but a download link could not be created.');
-  return{name:file.name,size:file.size,type:file.type,path,channelId,url:signedPath.startsWith('http')?signedPath:base+'/storage/v1'+(signedPath.startsWith('/')?signedPath:'/'+signedPath)};
+  const fileUrl=signedPath.startsWith('http')?signedPath:base+'/storage/v1'+(signedPath.startsWith('/')?signedPath:'/'+signedPath);
+  signedUrlCache.set(path,{url:fileUrl,expiresAt:Date.now()+6*24*60*60*1000});
+  return{name:file.name,size:file.size,type:file.type,path,channelId,url:fileUrl};
  }
  async function notifyMessage(messageId,channelId){
   const active=await getSession();if(!active?.access_token)throw new Error('Sign in before sending push notifications.');
