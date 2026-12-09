@@ -6,7 +6,7 @@ const encodePath=p=>p.split('/').map(encodeURIComponent).join('/');
 const initials=n=>String(n||'Pulse member').split(/\s+/).slice(0,2).map(p=>p[0]||'').join('').toUpperCase();
 
 export function createPulseCloud({url=import.meta.env?.VITE_SUPABASE_URL||'',anonKey=import.meta.env?.VITE_SUPABASE_ANON_KEY||'',fetchImpl=globalThis.fetch,storage=safeStorage()}={}){
- const base=String(url).replace(/\/$/,'');let session=readJSON(storage,STORAGE_KEY),workspaceId=storage?.getItem(WORKSPACE_KEY)||'',refreshPromise;
+ const base=String(url).replace(/\/$/,'');const signedUrlCache=new Map();let session=readJSON(storage,STORAGE_KEY),workspaceId=storage?.getItem(WORKSPACE_KEY)||'',refreshPromise;
  const configured=()=>Boolean(base&&anonKey);
  function requireConfig(){if(!configured())throw new Error('Cloud sync is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel.')}
  function saveSession(next){session=next||null;try{if(session)storage?.setItem(STORAGE_KEY,JSON.stringify(session));else storage?.removeItem(STORAGE_KEY)}catch{}}
