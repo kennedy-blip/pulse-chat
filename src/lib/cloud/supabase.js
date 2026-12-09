@@ -61,10 +61,18 @@ export function createPulseCloud({url=import.meta.env?.VITE_SUPABASE_URL||'',ano
   const signedPath=signed?.signedURL||signed?.signedUrl;if(!signedPath)throw new Error('File uploaded but a download link could not be created.');
   return{name:file.name,size:file.size,type:file.type,path,channelId,url:signedPath.startsWith('http')?signedPath:base+'/storage/v1'+(signedPath.startsWith('/')?signedPath:'/'+signedPath)};
  }
+ async function notifyMessage(messageId,channelId){
+  const active=await getSession();if(!active?.access_token)throw new Error('Sign in before sending push notifications.');
+  if(!workspaceId)throw new Error('Sync the workspace before sending push notifications.');
+  const response=await fetchImpl('/api/push',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+active.access_token},body:JSON.stringify({messageId,channelId,workspaceId})});
+  let data={};try{data=await response.json()}catch{}
+  if(!response.ok)throw new Error(data.error||'Push notification request failed ('+response.status+').');
+  return data;
+ }
  async function savePushSubscription(subscription){
   const active=await getSession();if(!active?.user?.id)throw new Error('Sign in before enabling notifications.');const value=subscription?.toJSON?subscription.toJSON():subscription;
   if(!value?.endpoint||!value?.keys?.p256dh||!value?.keys?.auth)throw new Error('The browser returned an incomplete push subscription.');
   await rest('push_subscriptions','on_conflict=endpoint',{method:'POST',body:{user_id:active.user.id,endpoint:value.endpoint,p256dh:value.keys.p256dh,auth_secret:value.keys.auth,updated_at:new Date().toISOString()},headers:{Prefer:'resolution=merge-duplicates,return=minimal'}});return true;
  }
- return{configured,get session(){return session},get workspaceId(){return workspaceId},signUp:(email,password,displayName='Pulse member')=>auth('signup',{email,password,data:{display_name:displayName}}),signIn:(email,password)=>auth('token?grant_type=password',{email,password}),signOut:async()=>{try{if(session?.access_token)await request('/auth/v1/logout',{method:'POST',token:session.access_token})}finally{saveSession(null);saveWorkspaceId('')}},getSession,refreshSession,syncWorkspace,pullWorkspace,uploadFile,savePushSubscription,setWorkspaceId:saveWorkspaceId};
+ return{configured,get session(){return session},get workspaceId(){return workspaceId},signUp:(email,password,displayName='Pulse member')=>auth('signup',{email,password,data:{display_name:displayName}}),signIn:(email,password)=>auth('token?grant_type=password',{email,password}),signOut:async()=>{try{if(session?.access_token)await request('/auth/v1/logout',{method:'POST',token:session.access_token})}finally{saveSession(null);saveWorkspaceId('')}},getSession,refreshSession,syncWorkspace,pullWorkspace,uploadFile,savePushSubscription,notifyMessage,setWorkspaceId:saveWorkspaceId};
 }
