@@ -37,7 +37,7 @@ assert.throws(() => parseWorkspaceBackup(withWorkspace({
 assert.throws(() => parseWorkspaceBackup(withWorkspace({
   messages:[{id:'a',channel:'general',text:'A',parent:'b'},{id:'b',channel:'general',text:'B',parent:'a'}]
 })), /circular thread/);
-assert.throws(() => parseWorkspaceBackup(withWorkspace({tasks:[...snapshot.tasks,{...snapshot.tasks[0]]})), /duplicate task IDs/);
+assert.throws(() => parseWorkspaceBackup(withWorkspace({tasks:[...snapshot.tasks,{...snapshot.tasks[0]}]})), /duplicate task IDs/);
 assert.throws(() => parseWorkspaceBackup(withWorkspace({tasks:[{id:'orphan-task',channel:'missing',text:'No channel'}]})), /task refers to a channel/);
 assert.throws(() => parseWorkspaceBackup('x'.repeat(5 * 1024 * 1024 + 1)), /too large/);
 console.log('Workspace backup round-trip, legacy import and relationship validation passed');
