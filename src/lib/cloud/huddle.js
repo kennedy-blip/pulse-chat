@@ -55,12 +55,13 @@ export async function createVoiceHuddle({realtime,userId,channelId,displayName='
    if(data.kind==='offer'){
     const peer=await createPeer(data.from);if(!peer)return;
     await peer.setRemoteDescription(data.description);
+    await flushCandidates(data.from,peer);
     const answer=await peer.createAnswer();await peer.setLocalDescription(answer);
     signal(data.from,'answer',{description:peer.localDescription});
    }else if(data.kind==='answer'){
     const peer=peers.get(data.from);if(peer){await peer.setRemoteDescription(data.description);await flushCandidates(data.from,peer)}
    }else if(data.kind==='ice'){
-    const peer=peers.get(data.from);if(peer&&data.candidate)await peer.addIceCandidate(data.candidate);
+    if(data.candidate)await queueCandidate(data.from,data.candidate);
    }
   }catch(error){onState({active:true,muted,participants:peers.size+1,warning:'A participant could not be connected: '+error.message})}
  });
