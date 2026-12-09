@@ -1,0 +1,23 @@
+{
+  "name": "pulse-chat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/parity.js && node tests/workspace.js",
+    "dev": "vite dev --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "dependencies": {
+    "@sveltejs/adapter-auto": "^6.1.1",
+    "@sveltejs/kit": "^2.70.4",
+    "@sveltejs/vite-plugin-svelte": "^5.1.1",
+    "lucide-svelte": "^1.0.1",
+    "svelte": "^5.60.2",
+    "vite": "^6.4.6"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.9"
+  }
+}
