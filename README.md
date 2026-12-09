@@ -7,7 +7,9 @@ cross-language engine reference vectors.
 The app supports local channels and device-local direct conversations with the
 sample contacts, sending/editing/deleting messages, reactions, thread replies,
 message-to-task boards, saved messages, search across messages and tasks, local
-extractive catch-up, light/dark themes and JSON export. Saved messages
+extractive catch-up, light/dark themes and workspace backup/restore. Versioned
+JSON backups include channels, messages, tasks, bookmarks and theme; imports
+validate IDs and references before replacing the local workspace. Saved messages
 are persisted with the rest of the local workspace and can be reopened from Saved items. Data is stored in IndexedDB on this device, with a localStorage fallback; clearing site data removes it. Existing localStorage workspaces are migrated on first load. A service worker caches the production app shell after an initial online visit for offline reloads. The initial people and
 conversations are examples, not live members. It is not a production messaging
 service: authentication, server collaboration, cross-device sync, file sharing,
