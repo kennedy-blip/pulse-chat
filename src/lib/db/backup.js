@@ -66,10 +66,12 @@ export function parseWorkspaceBackup(raw) {
   }
 
   const messageIds = new Set();
+  const messagesById = new Map();
   for (const message of messages) {
     requireText(message.id, 'message ID', 160);
     if (messageIds.has(message.id)) throw new Error('Backup contains duplicate message IDs.');
     messageIds.add(message.id);
+    messagesById.set(message.id, message);
   }
   for (const message of messages) {
     requireText(message.channel, 'message channel', 120);
@@ -77,21 +79,43 @@ export function parseWorkspaceBackup(raw) {
     if (!channelIds.has(message.channel)) throw new Error('A message refers to a channel that does not exist.');
   }
   for (const message of messages) {
-    if (message.parent && !messageIds.has(message.parent)) {
-      throw new Error('A thread reply refers to a message that does not exist.');
+    if (message.parent) {
+      if (!messageIds.has(message.parent)) throw new Error('A thread reply refers to a message that does not exist.');
+      if (message.parent === message.id) throw new Error('A message cannot be its own thread parent.');
+      if (messagesById.get(message.parent).channel !== message.channel) {
+        throw new Error('A thread reply and its parent must belong to the same channel.');
+      }
     }
   }
 
+  // Each message has at most one parent. Three-state traversal detects cycles in O(n).
+  const visitState = new Map();
+  for (const message of messages) {
+    if (visitState.get(message.id) === 2) continue;
+    const path = [];
+    let current = message;
+    while (current && visitState.get(current.id) !== 2) {
+      if (visitState.get(current.id) === 1) throw new Error('Backup contains a circular thread reference.');
+      visitState.set(current.id, 1);
+      path.push(current.id);
+      current = current.parent ? messagesById.get(current.parent) : null;
+    }
+    for (const id of path) visitState.set(id, 2);
+  }
+
+  const taskIds = new Set();
   for (const task of tasks) {
     requireText(task.id, 'task ID', 160);
     requireText(task.channel, 'task channel', 120);
     requireText(task.text, 'task text');
+    if (taskIds.has(task.id)) throw new Error('Backup contains duplicate task IDs.');
+    taskIds.add(task.id);
     if (!channelIds.has(task.channel)) throw new Error('A task refers to a channel that does not exist.');
   }
 
   const savedMessageIds = source.savedMessageIds === undefined ? [] : source.savedMessageIds;
-  if (!Array.isArray(savedMessageIds) || !savedMessageIds.every(id => typeof id === 'string')) {
-    throw new Error('Saved message references must be an array of message IDs.');
+  if (!Array.isArray(savedMessageIds) || savedMessageIds.length > MAX_MESSAGES || !savedMessageIds.every(id => typeof id === 'string' && id.length <= 160)) {
+    throw new Error('Saved message references must be an array of valid message IDs.');
   }
 
   return {
