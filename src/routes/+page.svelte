@@ -65,6 +65,7 @@
   function addChannel(){const name=newChannel.trim().toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-|-$/g,'');if(!name)return;if(channels.some(c=>c.id===name)){notify('Channel already exists');return}channels=[...channels,{id:name,name,description:'A new space for your team.',icon:'hash'}];channelId=name;newChannel='';overlay='';notify('Channel created locally')}
   function exportData(){const blob=new Blob([JSON.stringify({channels,messages,tasks},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='pulse-workspace.json';a.click();URL.revokeObjectURL(url)}
   function selectChannel(id){channelId=id;threadId=null;showSidebar=false;overlay='';}
+  function openDM(id,name){const dmId='dm-'+id;if(!channels.some(c=>c.id===dmId))channels=[...channels,{id:dmId,name,description:'A private, device-local conversation with '+name+'.',icon:'user'}];selectChannel(dmId);}
   function saveEdit(id){messages=messages.map(m=>m.id===id?{...m,text:editText,edited:true}:m);editId=null}
 </script>
 
@@ -84,10 +85,10 @@
       {/each}
       <button class="add-channel" onclick={()=>overlay='new-channel'}><Plus size={16}/> Add channels</button>
       <div class="section-title direct-title"><span><ChevronDown size={13}/> DIRECT MESSAGES</span><button aria-label="About direct messages" onclick={()=>notify('Direct messaging is not connected yet')}><Plus size={16}/></button></div>
-      <div class="person"><span class="avatar tiny peach">MC<i></i></span><span>Maya Chen</span></div>
-      <div class="person"><span class="avatar tiny purple">AR<i></i></span><span>Alex Rivera</span></div>
-      <div class="person"><span class="avatar tiny yellow">JL<i></i></span><span>Jordan Lee</span></div>
-      <div class="person"><span class="avatar tiny blue">ST<i></i></span><span>Sam Taylor</span></div>
+      <button class="person" onclick={()=>openDM('maya-chen','Maya Chen')}><span class="avatar tiny peach">MC<i></i></span><span>Maya Chen</span></button>
+      <button class="person" onclick={()=>openDM('alex-rivera','Alex Rivera')}><span class="avatar tiny purple">AR<i></i></span><span>Alex Rivera</span></button>
+      <button class="person" onclick={()=>openDM('jordan-lee','Jordan Lee')}><span class="avatar tiny yellow">JL<i></i></span><span>Jordan Lee</span></button>
+      <button class="person" onclick={()=>openDM('sam-taylor','Sam Taylor')}><span class="avatar tiny blue">ST<i></i></span><span>Sam Taylor</span></button>
       <div class="invite-card"><div class="invite-art">✳</div><strong>Better together.</strong><p>Great conversations start with great people.</p><button onclick={()=>{navigator.clipboard?.writeText(location.href);notify('Page link copied')}}>Invite your team <ArrowRight size={13}/></button></div>
     </div>
     <button class="profile" onclick={()=>overlay='settings'}><span class="avatar green">YO<i></i></span><span class="profile-name"><strong>You</strong><small>In your workspace</small></span><MoreHorizontal size={18}/></button>
