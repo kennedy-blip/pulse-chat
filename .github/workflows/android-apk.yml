@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Validate deployment URL
         env:
           PULSE_CHAT_WEB_URL: ${{ github.event_name == 'workflow_dispatch' && inputs.web_url || vars.PULSE_CHAT_WEB_URL || 'https://pulse-chat-rouge.vercel.app' }}
