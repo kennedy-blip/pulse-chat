@@ -6,7 +6,7 @@ await assert.rejects(
   /Connect to the workspace realtime channel/
 );
 await assert.rejects(
-  () => createVoiceHuddle({realtime:{connected:true}}),
+  () => createVoiceHuddle({realtime:{connected:true},channelId:'general'}),
   /Microphone access is unavailable/
 );
 console.log('Voice huddle refuses to start without authenticated realtime and microphone support');
