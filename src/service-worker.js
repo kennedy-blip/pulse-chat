@@ -43,8 +43,8 @@ self.addEventListener('push', event => {
   }
   event.waitUntil(self.registration.showNotification(payload.title || 'Pulse Chat', {
     body: payload.body || 'You have a new message.',
-    icon: payload.icon || '/favicon.png',
-    badge: payload.badge || '/favicon.png',
+    icon: payload.icon || '/pulse-icon.svg',
+    badge: payload.badge || '/pulse-icon.svg',
     tag: payload.tag || 'pulse-chat-push',
     data: { url: payload.url || '/' },
     renotify: false
