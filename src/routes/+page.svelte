@@ -7,7 +7,7 @@
   import { createPulseCloud } from '#lib/cloud/supabase.js';
   import { createRealtimeConnection } from '#lib/cloud/realtime.js';
   import { createVoiceHuddle } from '#lib/cloud/huddle.js';
-  import { requestNotificationPermission, notifyIncomingMessage } from '#lib/cloud/notifications.js';
+  import { enableWebPush, requestNotificationPermission, notifyIncomingMessage } from '#lib/cloud/notifications.js';
 
   const initialChannels = [
     {id:'general', name:'general', description:'A little bit of everything, all in one place.', icon:'hash'},
@@ -132,8 +132,17 @@
   }
   function leaveHuddle(){huddle?.leave();huddle=null;huddleState={active:false,muted:false,participants:1};}
   async function enableNotifications(){
-    try{await requestNotificationPermission();notify('Background message notifications enabled on this device')}
-    catch(error){notify(error.message)}
+    try{
+      const publicKey=import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY;
+      if(publicKey){
+        if(!cloudSession?.access_token)throw new Error('Sign in before registering remote push notifications.');
+        await enableWebPush(cloud,publicKey);
+        notify('Remote push notifications registered on this device');
+      }else{
+        await requestNotificationPermission();
+        notify('Local background alerts enabled. Add the Web Push public key and server secrets to enable remote delivery.');
+      }
+    }catch(error){notify(error.message)}
   }
   async function uploadAttachment(event){
     const input=event.currentTarget,file=input.files?.[0];if(!file)return;
@@ -143,8 +152,28 @@
   }
   const uid=()=>globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
   const timeNow=()=>new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-  async function send(){let text=draft.trim(); if(!text&&!attachments.length)return; if(text==='/shrug') text='¯\\_(ツ)_/¯'; messages=[...messages,{id:uid(),channel:channelId,author:'You',avatar:'YO',color:'green',time:timeNow(),created_at:new Date().toISOString(),text,reactions:[],attachments:[...attachments]}];draft='';attachments=[];await tick();messagesEl?.scrollTo({top:messagesEl.scrollHeight,behavior:'smooth'});composerEl?.focus()}
-  function sendReply(){if(!threadDraft.trim())return;messages=[...messages,{id:uid(),channel:thread.channel,parent:threadId,author:'You',avatar:'YO',color:'green',time:timeNow(),created_at:new Date().toISOString(),text:threadDraft.trim(),reactions:[]}];threadDraft=''}
+  async function publishMessage(message){
+    if(!cloudSession?.access_token)return;
+    const snapshot={channels,messages,tasks};
+    lastCloudFingerprint=JSON.stringify(snapshot);
+    clearTimeout(cloudSyncTimer);
+    try{
+      cloudStatus='syncing';
+      const result=await cloud.syncWorkspace(snapshot);
+      channels=result.channels;messages=result.messages;tasks=result.tasks;
+      lastCloudFingerprint=JSON.stringify({channels:result.channels,messages:result.messages,tasks:result.tasks});
+      cloudStatus='connected';
+    }catch(error){cloudStatus='offline';notify('Message saved locally. Cloud sync will retry when connectivity returns.');console.warn(error);return}
+    try{
+      const delivery=await cloud.notifyMessage(message.id,message.channel);
+      if(delivery.failed)notify('Message synced; some push alerts could not be delivered.');
+    }catch(error){
+      if(/not configured/i.test(error.message))notify('Message synced. Remote push delivery still needs server configuration.');
+      else console.warn('Push delivery failed',error);
+    }
+  }
+  async function send(){let text=draft.trim(); if(!text&&!attachments.length)return; if(text==='/shrug') text='¯\\_(ツ)_/¯'; const outgoing={id:uid(),channel:channelId,author:'You',avatar:'YO',color:'green',time:timeNow(),created_at:new Date().toISOString(),text,reactions:[],attachments:[...attachments]};messages=[...messages,outgoing];draft='';attachments=[];await tick();messagesEl?.scrollTo({top:messagesEl.scrollHeight,behavior:'smooth'});composerEl?.focus();void publishMessage(outgoing)}
+  async function sendReply(){if(!threadDraft.trim())return;const outgoing={id:uid(),channel:thread.channel,parent:threadId,author:'You',avatar:'YO',color:'green',time:timeNow(),created_at:new Date().toISOString(),text:threadDraft.trim(),reactions:[]};messages=[...messages,outgoing];threadDraft='';void publishMessage(outgoing)}
   function react(id,emoji){ messages=messages.map(m=>{if(m.id!==id)return m;let reactions=[...(m.reactions||[])];let i=reactions.findIndex(r=>r.emoji===emoji); if(i<0)reactions.push({emoji,count:1,mine:true}); else if(reactions[i].mine){reactions[i]={...reactions[i],count:reactions[i].count-1,mine:false};reactions=reactions.filter(r=>r.count>0)} else reactions[i]={...reactions[i],count:reactions[i].count+1,mine:true};return {...m,reactions}}) }
   function addTask(m){if(tasks.some(t=>t.source===m.id)){notify('Already on your board');return} tasks=[...tasks,{id:uid(),source:m.id,channel:m.channel,text:m.text,status:'To do'}];notify('Added to Pulse Board')}
   function toggleSaved(id){const wasSaved=savedMessageIds.includes(id);savedMessageIds=wasSaved?savedMessageIds.filter(savedId=>savedId!==id):[...savedMessageIds,id];notify(wasSaved?'Removed from saved items':'Saved for later')}
