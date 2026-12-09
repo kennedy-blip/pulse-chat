@@ -16,7 +16,6 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
-import androidx.annotation.Nullable;
 
 public final class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 4101;
@@ -26,7 +25,7 @@ public final class MainActivity extends Activity {
     private PermissionRequest pendingWebPermission;
 
     @Override
-    protected void onCreate(@Nullable Bundle savedInstanceState) {
+    protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         webView = new WebView(this);
         setContentView(webView);
@@ -41,7 +40,11 @@ public final class MainActivity extends Activity {
 
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return !request.getUrl().getHost().equals(Uri.parse(BuildConfig.WEB_APP_URL).getHost());
+                if (request.getUrl().getHost().equals(Uri.parse(BuildConfig.WEB_APP_URL).getHost())) return false;
+                if ("https".equals(request.getUrl().getScheme()) || "http".equals(request.getUrl().getScheme())) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl())); } catch (Exception ignored) {}
+                }
+                return true;
             }
         });
         webView.setWebChromeClient(new WebChromeClient() {
@@ -93,7 +96,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    @Override protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == FILE_CHOOSER_REQUEST && fileCallback != null) {
             Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
