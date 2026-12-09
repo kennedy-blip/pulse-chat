@@ -44,6 +44,8 @@ def dispatch(method: str, raw_path: str, payload=None):
             },
         }
 
+    if method == "GET":
+        return 404, {"error": "Endpoint not found"}
     if method != "POST":
         return 405, {"error": "Method not allowed"}
 
