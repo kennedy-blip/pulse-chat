@@ -32,7 +32,9 @@ jobs:
           python-version: "3.12"
       - name: Refresh npm lockfile after dependency changes
         if: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' }}
-        run: npm install --package-lock-only --ignore-scripts
+        run: |
+          rm -f package-lock.json
+          npm install --package-lock-only --ignore-scripts
       - name: Commit refreshed npm lockfile
         if: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' }}
         run: |
