@@ -22,10 +22,9 @@ authenticated members.
   seven-day signed download URLs.
 - **Huddles:** audio-only WebRTC peer mesh, Supabase Realtime signaling and a
   four-participant cap. Production deployments should configure a TURN relay.
-- **Notifications:** background-tab message alerts through the service worker.
-  The push-subscription schema and Push API event handler are present, but a
-  server-side VAPID/FCM sender is still required for remote push when the app is
-  closed.
+- **Notifications:** background-tab alerts plus an authenticated server-side
+  Web Push sender using VAPID and stored per-device subscriptions. Android
+  native Firebase Cloud Messaging (FCM) is still outstanding.
 - **Android:** native WebView wrapper with microphone and file chooser support.
   GitHub Actions builds a debug APK from a supplied HTTPS Vercel URL; signed
   releases require repository keystore secrets. The wrapper loads the deployed
@@ -34,7 +33,7 @@ authenticated members.
 The collaboration implementation is an integration foundation, not yet a
 fully audited production messaging service. Workspace invitations and
 multi-workspace selection, reaction authorization for other members' messages,
-concurrent edit conflict resolution, remote push delivery, native FCM, TURN
+concurrent edit conflict resolution, native FCM, TURN
 configuration, and production load/security testing remain outstanding.
 
 See [Cloud and Android setup](docs/CLOUD_ANDROID_SETUP.md) for the Supabase
