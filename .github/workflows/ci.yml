@@ -35,12 +35,13 @@ jobs:
       - name: Enforce zero-TypeScript contract
         shell: bash
         run: |
-          matches="$(find . -type f -not -path './node_modules/*' -not -path './.git/*' -not -path './.svelte-kit/*' -print | grep -E '(^|/)[^/]+\.(ts|tsx)$|(^|/)tsconfig\.json$' || true)"
+          matches="$(git ls-files -- '*.ts' '*.tsx' 'tsconfig.json')"
           if [ -n "$matches" ]; then
             echo "TypeScript files are forbidden by the Pulse Chat stack contract:"
             echo "$matches"
             exit 1
           fi
+
       - name: Run JavaScript and Python parity tests
         run: npm test
       - name: Run Python API tests
