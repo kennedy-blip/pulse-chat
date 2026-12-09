@@ -208,6 +208,7 @@ drop policy if exists "workspace members read files" on storage.objects;
 create policy "workspace members read files" on storage.objects for select to authenticated
 using (bucket_id='workspace-files' and public.is_workspace_member(((storage.foldername(name))[1])::uuid));
 drop policy if exists "workspace members upload files" on storage.objects;
+drop policy if exists "workspace members upload own files" on storage.objects;
 create policy "workspace members upload own files" on storage.objects for insert to authenticated
 with check (
   bucket_id='workspace-files'
@@ -215,6 +216,7 @@ with check (
   and ((storage.foldername(name))[2])::uuid = auth.uid()
 );
 drop policy if exists "workspace members update files" on storage.objects;
+drop policy if exists "file owners update own files" on storage.objects;
 create policy "file owners update own files" on storage.objects for update to authenticated
 using (
   bucket_id='workspace-files'
@@ -227,6 +229,7 @@ with check (
   and ((storage.foldername(name))[2])::uuid = auth.uid()
 );
 drop policy if exists "workspace admins delete files" on storage.objects;
+drop policy if exists "file owners and workspace admins delete files" on storage.objects;
 create policy "file owners and workspace admins delete files" on storage.objects for delete to authenticated
 using (
   bucket_id='workspace-files'
