@@ -30,20 +30,30 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: Refresh npm lockfile after dependency changes
-        if: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' }}
+      - name: Refresh npm lockfile
         run: |
-          rm -f package-lock.json
-          npm install --package-lock-only --ignore-scripts
-      - name: Commit refreshed npm lockfile
-        if: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' }}
-        run: |
-          if ! git diff --quiet -- package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "chore(deps): refresh npm lockfile"
-            git push
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            for attempt in 1 2 3; do
+              git fetch origin "$GITHUB_REF_NAME"
+              git reset --hard FETCH_HEAD
+              rm -f package-lock.json
+              npm install --package-lock-only --ignore-scripts
+              if git diff --quiet -- package-lock.json; then
+                exit 0
+              fi
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add package-lock.json
+              git commit -m "chore(deps): refresh npm lockfile"
+              if git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"; then
+                exit 0
+              fi
+            done
+            echo "Could not publish the refreshed lockfile after three attempts."
+            exit 1
+          else
+            rm -f package-lock.json
+            npm install --package-lock-only --ignore-scripts
           fi
       - name: Install locked JavaScript dependencies
         run: npm ci
