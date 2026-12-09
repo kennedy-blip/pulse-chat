@@ -7,7 +7,7 @@
     "#lib/*": "./src/lib/*"
   },
   "scripts": {
-    "test": "node tests/parity.js && node tests/workspace.js && node tests/backup.js && node tests/cloud.js && node tests/realtime.js && node tests/huddle.js && node tests/push-api.js",
+    "test": "node tests/parity.js && node tests/workspace.js && node tests/backup.js && node tests/cloud.js && node tests/realtime.js && node tests/huddle.js && node tests/push-api.js && node tests/deployment.js",
     "dev": "vite dev --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0"
