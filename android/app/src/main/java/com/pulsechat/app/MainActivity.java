@@ -17,8 +17,6 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
 
 public final class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 4101;
@@ -57,12 +55,12 @@ public final class MainActivity extends Activity {
                         request.deny();
                         return;
                     }
-                    if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO)
+                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                             == PackageManager.PERMISSION_GRANTED) {
                         request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
                     } else {
                         pendingWebPermission = request;
-                        ActivityCompat.requestPermissions(MainActivity.this,
+                        requestPermissions(
                                 new String[]{Manifest.permission.RECORD_AUDIO}, AUDIO_PERMISSION_REQUEST);
                     }
                 });
