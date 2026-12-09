@@ -5,13 +5,23 @@ export async function createVoiceHuddle({realtime,userId,channelId,displayName='
  if(!mediaDevices?.getUserMedia)throw new Error('Microphone access is unavailable in this browser or device.');
  if(!PeerConnection)throw new Error('This browser does not support WebRTC voice calls.');
  const localStream=await mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
- const peers=new Map(),remoteAudio=new Map();let muted=false,closed=false;
+ const peers=new Map(),remoteAudio=new Map(),pendingCandidates=new Map();let muted=false,closed=false;
  const state=()=>onState({active:!closed,muted,participants:peers.size+1});
  const signal=(to,kind,data={})=>realtime.sendBroadcast('huddle-signal',{channelId,from:userId,to,kind,...data});
  function removePeer(peerId){
   const peer=peers.get(peerId);if(peer){peer.close();peers.delete(peerId)}
+  pendingCandidates.delete(peerId);
   const audio=remoteAudio.get(peerId);if(audio){audio.pause();audio.srcObject=null;remoteAudio.delete(peerId)}
   state();
+ }
+ async function flushCandidates(peerId,peer){
+  const queued=pendingCandidates.get(peerId)||[];pendingCandidates.delete(peerId);
+  for(const candidate of queued){try{await peer.addIceCandidate(candidate)}catch{}}
+ }
+ async function queueCandidate(peerId,candidate){
+  const peer=peers.get(peerId);
+  if(peer?.remoteDescription){await peer.addIceCandidate(candidate);return}
+  const queued=pendingCandidates.get(peerId)||[];queued.push(candidate);pendingCandidates.set(peerId,queued);
  }
  async function createPeer(peerId){
   if(closed||peerId===userId)return null;
@@ -47,7 +57,7 @@ export async function createVoiceHuddle({realtime,userId,channelId,displayName='
     const answer=await peer.createAnswer();await peer.setLocalDescription(answer);
     signal(data.from,'answer',{description:peer.localDescription});
    }else if(data.kind==='answer'){
-    const peer=peers.get(data.from);if(peer)await peer.setRemoteDescription(data.description);
+    const peer=peers.get(data.from);if(peer){await peer.setRemoteDescription(data.description);await flushCandidates(data.from,peer)}
    }else if(data.kind==='ice'){
     const peer=peers.get(data.from);if(peer&&data.candidate)await peer.addIceCandidate(data.candidate);
    }
