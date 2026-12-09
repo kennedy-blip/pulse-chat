@@ -49,12 +49,17 @@ assert.equal(cloud.configured(),true);
 const session=await cloud.signIn('member@example.com','correct-password');
 assert.equal(session.user.id,'user-1');
 assert.equal((await cloud.getSession()).access_token,'access-token');
+const file=new Blob(['safe file contents'],{type:'image/png'});
+Object.defineProperty(file,'name',{value:'team-image.png'});
+const uploaded=await cloud.uploadFile(file,'general');
+assert.equal(uploaded.name,'team-image.png');
+assert.ok(uploaded.path.startsWith('workspace-1/user-1/'));
 
 const merged=await cloud.syncWorkspace({
   channels:[{id:'general',name:'general',description:'Team chat'}],
   messages:[
     {id:'demo',channel:'general',author:'Maya',text:'Sample only'},
-    {id:'mine',channel:'general',author:'You',text:'A real message',reactions:[]}
+    {id:'mine',channel:'general',author:'You',text:'A real message',reactions:[],attachments:[uploaded]}
   ],
   tasks:[{id:'task-1',channel:'general',text:'Follow up',status:'To do'}]
 });
@@ -62,6 +67,8 @@ assert.equal(merged.workspaceId,'workspace-1');
 assert.equal(tables.messages.length,1,'sample/demo messages must not be uploaded as authenticated user content');
 assert.equal(tables.messages[0].author_id,'user-1');
 assert.equal(merged.messages.find(m=>m.id==='mine').text,'A real message');
+assert.equal(merged.messages.find(m=>m.id==='mine').attachments[0].path,uploaded.path);
+assert.ok(merged.messages.find(m=>m.id==='mine').attachments[0].url.includes('/storage/v1/object/sign/'));
 assert.equal(tables.tasks[0].title,'Follow up');
 
 const editedTask={...merged.tasks[0],status:'Doing',updated_at:new Date(Date.now()+5000).toISOString()};
