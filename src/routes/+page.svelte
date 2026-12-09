@@ -1,13 +1,13 @@
 <script>
   import { onMount, tick } from 'svelte';
-  import { Search, Plus, ChevronDown, ChevronRight, Hash, Bell, Headphones, PanelRight, MoreHorizontal, Sparkles, ArrowUpRight, Smile, Paperclip, Bold, Italic, Code, List, Send, AtSign, MessageSquare, Bookmark, Pin, Check, CircleHelp, Settings, LayoutGrid, Menu, X, ArrowRight, Clock, Lock, Video, LogOut, Download, Trash2, Pencil, CheckCircle2, Radio, WifiOff } from 'lucide-svelte';
-  import { summarize, search as searchDocs } from '$lib/engines/searchMirror.js';
-  import { loadWorkspace, saveWorkspace } from '$lib/db/workspace.js';
-  import { createWorkspaceBackup, parseWorkspaceBackup } from '$lib/db/backup.js';
-  import { createPulseCloud } from '$lib/cloud/supabase.js';
-  import { createRealtimeConnection } from '$lib/cloud/realtime.js';
-  import { createVoiceHuddle } from '$lib/cloud/huddle.js';
-  import { requestNotificationPermission, notifyIncomingMessage } from '$lib/cloud/notifications.js';
+  import { Search, Plus, ChevronDown, ChevronRight, Hash, Bell, Headphones, PanelRight, MoreHorizontal, Sparkles, ArrowUpRight, Smile, Paperclip, Bold, Italic, Code, List, Send, AtSign, MessageSquare, Bookmark, Pin, Check, CircleHelp, Settings, LayoutGrid, Menu, X, ArrowRight, Clock, Lock, Video, LogOut, Download, Trash2, Pencil, CheckCircle2, Radio, WifiOff } from '@lucide/svelte';
+  import { summarize, search as searchDocs } from '#lib/engines/searchMirror.js';
+  import { loadWorkspace, saveWorkspace } from '#lib/db/workspace.js';
+  import { createWorkspaceBackup, parseWorkspaceBackup } from '#lib/db/backup.js';
+  import { createPulseCloud } from '#lib/cloud/supabase.js';
+  import { createRealtimeConnection } from '#lib/cloud/realtime.js';
+  import { createVoiceHuddle } from '#lib/cloud/huddle.js';
+  import { requestNotificationPermission, notifyIncomingMessage } from '#lib/cloud/notifications.js';
 
   const initialChannels = [
     {id:'general', name:'general', description:'A little bit of everything, all in one place.', icon:'hash'},
