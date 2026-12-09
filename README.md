@@ -24,3 +24,42 @@ authors or enforce permissions. Digest windows use UTC minutes after midnight an
 an empty schedule produces no buckets. Summaries run synchronously, not in a
 worker. No production security or performance guarantees should be inferred
 from the reference vectors.
+
+
+## Optional Python engine API
+
+The Vercel function at `api/pulse_chat.py` exposes stateless engine endpoints:
+
+- `GET /api/health` — reports the capabilities actually enabled by this deployment.
+- `POST /api/search` — BM25 search over a supplied document array.
+- `POST /api/summarize` — deterministic extractive summaries over supplied messages.
+- `POST /api/crdt/merge` — idempotently merges supplied CRDT operation replicas.
+- `POST /api/sync` — merges supplied local and remote operations for the caller.
+
+The API is intentionally stateless. `/api/sync` returns a merge result; it does not persist workspace data, authenticate users, or synchronize devices by itself. WebRTC signaling is not configured. The browser's IndexedDB workspace remains the local source of truth.
+
+Example search request:
+
+```json
+{
+  "query": "launch Friday",
+  "documents": [
+    {"id": "msg-1", "text": "We decided to launch Friday."}
+  ]
+}
+```
+
+## Verification
+
+GitHub Actions runs `npm ci`, the JavaScript/Python parity suite, the Python API unit tests, the SvelteKit production build, and a guard that rejects TypeScript files. Run the same checks locally:
+
+```bash
+npm ci
+npm test
+python -m unittest discover -s tests -p 'test_*.py' -v
+npm run build
+```
+
+## Current release boundary
+
+This repository is still an evolving local-first prototype, not a production multi-user messaging service. Real authentication and authorization, durable cross-device sync, WebRTC signaling/media, file uploads, push notifications, and a signed/installable Android APK remain separate implementation and verification work. The current sample workspace conversations are demonstration content, not live users.
