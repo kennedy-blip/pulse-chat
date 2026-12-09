@@ -31,6 +31,8 @@ assert.ok(socket.sent.some(message=>message.event==='phx_join'));
 assert.ok(socket.sent.some(message=>message.event==='presence'));
 let received=null;
 const unsubscribe=connection.subscribe(event=>received=event);
+assert.equal(connection.updateAccessToken('refreshed-token'),true);
+assert.equal(socket.sent.find(message=>message.event==='access_token').payload.access_token,'refreshed-token');
 assert.equal(connection.sendBroadcast('test-event',{value:42}),true);
 const broadcast=socket.sent.find(message=>message.event==='broadcast');
 assert.equal(broadcast.payload.event,'test-event');
