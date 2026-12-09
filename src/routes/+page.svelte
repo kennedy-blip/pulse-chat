@@ -88,7 +88,7 @@
     cloudStatus='syncing';
     const snapshot={channels,messages,tasks};
     const result=await cloud.syncWorkspace(snapshot);
-    channels=result.channels;messages=result.messages;tasks=result.tasks;
+    channels=result.channels;messages=result.messages;tasks=result.tasks;cloudSession=cloud.session;
     lastCloudFingerprint=JSON.stringify({channels:result.channels,messages:result.messages,tasks:result.tasks});
     cloudStatus='connected';
     realtime?.close();
@@ -96,6 +96,7 @@
       url:import.meta.env.VITE_SUPABASE_URL,anonKey:import.meta.env.VITE_SUPABASE_ANON_KEY,
       accessToken:cloudSession.access_token,workspaceId:result.workspaceId,userId:cloudSession.user.id,
       displayName:cloudSession.user.user_metadata?.display_name || cloudSession.user.email,
+      getAccessToken:async()=> (await cloud.getSession())?.access_token,
       onStatus:status=>{if(status==='connected')cloudStatus='connected';else if(status==='offline')cloudStatus='offline';}
     });
     realtime.subscribe(event=>{
@@ -108,7 +109,7 @@
   }
   async function refreshCloud(){
     if(!cloudSession?.access_token)return;
-    try{const result=await cloud.pullWorkspace({channels,messages,tasks});channels=result.channels;messages=result.messages;tasks=result.tasks;lastCloudFingerprint=JSON.stringify({channels:result.channels,messages:result.messages,tasks:result.tasks});cloudStatus='connected'}catch(error){cloudStatus='offline';console.error(error)}
+    try{const result=await cloud.pullWorkspace({channels,messages,tasks});channels=result.channels;messages=result.messages;tasks=result.tasks;cloudSession=cloud.session;realtime?.updateAccessToken(cloudSession?.access_token);lastCloudFingerprint=JSON.stringify({channels:result.channels,messages:result.messages,tasks:result.tasks});cloudStatus='connected'}catch(error){cloudStatus='offline';console.error(error)}
   }
   async function authenticate(){
     if(!authEmail.trim()||!authPassword){notify('Enter your email and password');return}
@@ -160,7 +161,7 @@
     try{
       cloudStatus='syncing';
       const result=await cloud.syncWorkspace(snapshot);
-      channels=result.channels;messages=result.messages;tasks=result.tasks;
+      channels=result.channels;messages=result.messages;tasks=result.tasks;cloudSession=cloud.session;realtime?.updateAccessToken(cloudSession?.access_token);
       lastCloudFingerprint=JSON.stringify({channels:result.channels,messages:result.messages,tasks:result.tasks});
       cloudStatus='connected';
     }catch(error){cloudStatus='offline';notify('Message saved locally. Cloud sync will retry when connectivity returns.');console.warn(error);return}
