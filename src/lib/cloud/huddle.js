@@ -43,6 +43,7 @@ export async function createVoiceHuddle({realtime,userId,channelId,displayName='
  const unsubscribe=realtime.subscribe(async event=>{
   if(closed||event.type!=='broadcast')return;
   if(event.event==='huddle-join'){
+   if(event.payload?.channelId!==channelId)return;
    const peerId=event.payload?.userId;if(!peerId||peerId===userId||peers.has(peerId))return;
    const peer=await createPeer(peerId);if(!peer)return;
    try{const offer=await peer.createOffer();await peer.setLocalDescription(offer);signal(peerId,'offer',{description:peer.localDescription})}catch{removePeer(peerId)}
