@@ -5,7 +5,7 @@ export async function requestNotificationPermission(){
  return permission;
 }
 export async function notifyIncomingMessage({title='Pulse Chat',body='You have a new message.',tag='pulse-chat-message'}={}){
- if(!('Notification' in globalThis)||Notification.permission!=='granted')return false;
+ if(!('Notification' in globalThis)||Notification.permission!=='granted'||document.visibilityState!=='hidden')return false;
  const options={body,tag,icon:'/favicon.png',badge:'/favicon.png',renotify:false};
  try{
   if('serviceWorker' in navigator){
