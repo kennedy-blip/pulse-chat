@@ -6,15 +6,15 @@ export function createRealtimeConnection({url,anonKey,accessToken,workspaceId,us
  const endpoint=String(url).replace(/^http/,'ws').replace(/\/$/,'')+'/realtime/v1/websocket?apikey='+encodeURIComponent(anonKey)+'&vsn=1.0.0';
  const topic='realtime:workspace:'+workspaceId;
  const listeners=new Set();
- let socket=null,heartbeat=null,reconnect=null,closed=false,ref=0,joined=false,currentToken=accessToken;
+ let socket=null,heartbeat=null,reconnect=null,closed=false,ref=0,joinRef=null,joined=false,currentToken=accessToken;
  const nextRef=()=>String(++ref);
  function send(event,payload={},target=topic){
   if(socket?.readyState!==WebSocketImpl.OPEN)return false;
-  socket.send(JSON.stringify({topic:target,event,payload,ref:nextRef(),join_ref:'1'}));return true;
+  socket.send(JSON.stringify({topic:target,event,payload,ref:nextRef(),join_ref:joinRef}));return true;
  }
  function join(){
   joined=false;
-  send('phx_join',{config:{
+  const payload={config:{
    broadcast:{ack:false,self:false},
    presence:{key:userId},
    postgres_changes:[
@@ -22,7 +22,9 @@ export function createRealtimeConnection({url,anonKey,accessToken,workspaceId,us
     {event:'*',schema:'public',table:'messages',filter:'workspace_id=eq.'+workspaceId},
     {event:'*',schema:'public',table:'tasks',filter:'workspace_id=eq.'+workspaceId}
    ]
-  },access_token:currentToken});
+  },access_token:currentToken};
+  joinRef=nextRef();
+  socket.send(JSON.stringify({topic,event:'phx_join',payload,ref:joinRef,join_ref:joinRef}));
  }
  function connect(){
   if(closed)return;
