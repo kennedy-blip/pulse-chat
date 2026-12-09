@@ -53,7 +53,7 @@ jobs:
           PULSE_CHAT_WEB_URL: ${{ github.event_name == 'workflow_dispatch' && inputs.web_url || vars.PULSE_CHAT_WEB_URL || 'https://pulse-chat-rouge.vercel.app' }}
         run: gradle --no-daemon :app:assembleDebug
       - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pulse-chat-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
@@ -106,7 +106,7 @@ jobs:
         run: gradle --no-daemon :app:assembleRelease
       - name: Upload signed release APK
         if: ${{ inputs.release_tag != '' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pulse-chat-release-apk
           path: android/app/build/outputs/apk/release/app-release.apk
