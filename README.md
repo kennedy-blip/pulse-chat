@@ -5,8 +5,9 @@ then `npm run dev`. Run `npm run build` and `npm test` to verify the build and
 cross-language engine reference vectors.
 
 The app supports local channels, sending/editing/deleting messages, reactions,
-thread replies, message-to-task boards, search across messages and tasks, local
-extractive catch-up, light/dark themes and JSON export. Data is stored in IndexedDB on this device, with a localStorage fallback; clearing site data removes it. Existing localStorage workspaces are migrated on first load. A service worker caches the production app shell after an initial online visit for offline reloads. The initial people and
+thread replies, message-to-task boards, saved messages, search across messages and
+tasks, local extractive catch-up, light/dark themes and JSON export. Saved messages
+are persisted with the rest of the local workspace and can be reopened from Saved items. Data is stored in IndexedDB on this device, with a localStorage fallback; clearing site data removes it. Existing localStorage workspaces are migrated on first load. A service worker caches the production app shell after an initial online visit for offline reloads. The initial people and
 conversations are examples, not live members. It is not a production messaging
 service: authentication, server collaboration, cross-device sync, file sharing,
 huddles, notifications, and an Android APK are not yet
