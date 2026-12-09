@@ -32,15 +32,20 @@ export function createPulseCloud({url=import.meta.env?.VITE_SUPABASE_URL||'',ano
   const knownMessageIds=new Set((snapshot.messages||[]).filter(m=>m.author==='You'||m.cloud===true||m.author_id===active.user.id).map(m=>String(m.id)));
   const messageRows=(snapshot.messages||[]).filter(m=>m.author==='You'||m.author_id===active.user.id).map(m=>({workspace_id:id,channel_id:String(m.channel),id:String(m.id),author_id:active.user.id,author_name:m.author==='You'?(active.user.user_metadata?.display_name||active.user.email?.split('@')[0]||'You'):String(m.author_name||m.author||'Pulse member'),body:String(m.text||''),parent_id:m.parent&&knownMessageIds.has(String(m.parent))?String(m.parent):null,reactions:m.reactions||[],attachments:m.attachments||[],deleted_at:m.deleted?(m.deleted_at||now):null,created_at:m.created_at||now,updated_at:now}));
   await upsert('messages',messageRows,'workspace_id,channel_id,id');
-  await upsert('tasks',(snapshot.tasks||[]).filter(t=>!t.cloud).map(t=>({workspace_id:id,id:String(t.id),channel_id:String(t.channel),source_message_id:t.source||null,title:String(t.text||''),status:['To do','Doing','Done'].includes(t.status)?t.status:'To do',created_by:active.user.id,updated_at:now})));
+  const remoteTaskVersions=await rest('tasks','select=id,updated_at&workspace_id=eq.'+encodeURIComponent(id));
+  const remoteTaskMap=new Map((remoteTaskVersions||[]).map(task=>[task.id,task]));
+  for(const task of (snapshot.tasks||[]).filter(t=>t.cloud&&t.updated_at&&remoteTaskMap.has(t.id)&&Date.parse(t.updated_at)>Date.parse(remoteTaskMap.get(t.id).updated_at||''))){
+   await rest('tasks','workspace_id=eq.'+encodeURIComponent(id)+'&id=eq.'+encodeURIComponent(task.id),{method:'PATCH',body:{status:['To do','Doing','Done'].includes(task.status)?task.status:'To do',deleted_at:task.deleted?(task.deleted_at||now):null,updated_at:now}});
+  }
+  await upsert('tasks',(snapshot.tasks||[]).filter(t=>!t.cloud).map(t=>({workspace_id:id,id:String(t.id),channel_id:String(t.channel),source_message_id:t.source||null,title:String(t.text||''),status:['To do','Doing','Done'].includes(t.status)?t.status:'To do',deleted_at:t.deleted?(t.deleted_at||now):null,created_by:active.user.id,updated_at:now})));
   return readWorkspace(snapshot,active,id);
  }
  async function readWorkspace(snapshot,active,id){
   const q='&workspace_id=eq.'+encodeURIComponent(id);
-  const [rc,rm,rt]=await Promise.all([rest('channels','select=id,name,description'+q+'&order=created_at.asc'),rest('messages','select=id,channel_id,author_id,author_name,body,parent_id,reactions,attachments,deleted_at,created_at,updated_at'+q+'&order=created_at.asc'),rest('tasks','select=id,channel_id,source_message_id,title,status'+q+'&order=created_at.asc')]);
+  const [rc,rm,rt]=await Promise.all([rest('channels','select=id,name,description'+q+'&order=created_at.asc'),rest('messages','select=id,channel_id,author_id,author_name,body,parent_id,reactions,attachments,deleted_at,created_at,updated_at'+q+'&order=created_at.asc'),rest('tasks','select=id,channel_id,source_message_id,title,status,created_by,updated_at,deleted_at'+q+'&order=created_at.asc')]);
   const channels=new Map((snapshot.channels||[]).map(c=>[c.id,c]));for(const c of rc||[])channels.set(c.id,{...channels.get(c.id),id:c.id,name:c.name,description:c.description,icon:'hash'});
   const messages=new Map((snapshot.messages||[]).map(m=>[m.id,m]));for(const m of rm||[])messages.set(m.id,{id:m.id,channel:m.channel_id,author_id:m.author_id,author:m.author_id===active.user.id?'You':m.author_name,author_name:m.author_name,avatar:initials(m.author_name),color:m.author_id===active.user.id?'green':'purple',time:new Date(m.created_at).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),created_at:m.created_at,updated_at:m.updated_at,text:m.body,parent:m.parent_id||undefined,reactions:m.reactions||[],attachments:m.attachments||[],deleted:Boolean(m.deleted_at),deleted_at:m.deleted_at,cloud:true});
-  const tasks=new Map((snapshot.tasks||[]).map(t=>[t.id,t]));for(const t of rt||[])tasks.set(t.id,{id:t.id,channel:t.channel_id,source:t.source_message_id,text:t.title,status:t.status,cloud:true});
+  const tasks=new Map((snapshot.tasks||[]).map(t=>[t.id,t]));for(const t of rt||[])tasks.set(t.id,{id:t.id,channel:t.channel_id,source:t.source_message_id,text:t.title,status:t.status,created_by:t.created_by,updated_at:t.updated_at,deleted:Boolean(t.deleted_at),deleted_at:t.deleted_at,cloud:true});
   return{workspaceId:id,channels:[...channels.values()],messages:[...messages.values()],tasks:[...tasks.values()]};
  }
  async function pullWorkspace(snapshot){
