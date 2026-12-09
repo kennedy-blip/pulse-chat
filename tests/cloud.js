@@ -9,10 +9,9 @@ class MemoryStorage {
 }
 
 const tables = {workspaces:[],channels:[],messages:[],tasks:[],push_subscriptions:[]};
-const calls = [];
 const fetchImpl = async (url,options={}) => {
-  calls.push({url,options});
-  const path = new URL(url).pathname;
+  const parsed = new URL(url);
+  const path = parsed.pathname;
   const method = options.method || 'GET';
   const body = options.body && typeof options.body === 'string' ? JSON.parse(options.body) : options.body;
   let data = {};
@@ -20,17 +19,17 @@ const fetchImpl = async (url,options={}) => {
     data = {access_token:'access-token',refresh_token:'refresh-token',expires_at:Date.now()/1000+3600,user:{id:'user-1',email:'member@example.com',user_metadata:{display_name:'Test Member'}}};
   } else if (path.endsWith('/auth/v1/logout')) {
     data = {};
-  } else if (path.endsWith('/storage/v1/object/workspace-files/workspace-1/')) {
-    data = {};
-  } else if (path.endsWith('/storage/v1/object/sign/workspace-files/workspace-1/user-1/attachment.png')) {
-    data = {signedURL:'/object/sign/workspace-files/test-token'};
   } else if (path.endsWith('/rest/v1/workspaces') && method==='GET') {
     data = tables.workspaces;
   } else if (path.endsWith('/rest/v1/workspaces') && method==='POST') {
     tables.workspaces=[{id:'workspace-1',name:body.name}];data=tables.workspaces;
   } else if (path.includes('/rest/v1/')) {
     const table=path.split('/').pop();
-    if (method==='POST') {
+    if (method==='PATCH') {
+      const idFilter=parsed.searchParams.get('id');
+      for(const row of tables[table])if(!idFilter||idFilter==='eq.'+row.id)Object.assign(row,body);
+      data=[];
+    } else if (method==='POST') {
       const rows=Array.isArray(body)?body:[body];
       for (const row of rows) {
         const existing=tables[table].findIndex(item=>item.id===row.id || (table==='push_subscriptions'&&item.endpoint===row.endpoint));
@@ -38,7 +37,9 @@ const fetchImpl = async (url,options={}) => {
       }
       data=[];
     } else data=tables[table] || [];
-  } else if (path.includes('/storage/v1/object/sign/')) data={signedURL:'/object/sign/workspace-files/test-token'};
+  } else if (path.includes('/storage/v1/object/sign/')) {
+    data={signedURL:'/object/sign/workspace-files/test-token'};
+  }
   return {ok:true,status:200,statusText:'OK',text:async()=>JSON.stringify(data)};
 };
 
@@ -62,6 +63,14 @@ assert.equal(tables.messages.length,1,'sample/demo messages must not be uploaded
 assert.equal(tables.messages[0].author_id,'user-1');
 assert.equal(merged.messages.find(m=>m.id==='mine').text,'A real message');
 assert.equal(tables.tasks[0].title,'Follow up');
+
+const editedTask={...merged.tasks[0],status:'Doing',updated_at:new Date(Date.now()+5000).toISOString()};
+const afterEdit=await cloud.syncWorkspace({...merged,tasks:[editedTask]});
+assert.equal(tables.tasks[0].status,'Doing','a task status change must be persisted');
+const deletedTask={...afterEdit.tasks[0],deleted:true,deleted_at:new Date(Date.now()+10000).toISOString(),updated_at:new Date(Date.now()+10000).toISOString()};
+const afterDelete=await cloud.syncWorkspace({...afterEdit,tasks:[deletedTask]});
+assert.ok(tables.tasks[0].deleted_at,'task deletion must persist as a tombstone');
+assert.equal(afterDelete.tasks[0].deleted,true);
 assert.equal(storage.getItem('pulse-chat-cloud-workspace-v1'),'workspace-1');
 
 const missingConfig=createPulseCloud({fetchImpl,storage:new MemoryStorage()});
@@ -69,4 +78,4 @@ await assert.rejects(()=>missingConfig.signIn('a@b.com','password'),/not configu
 await cloud.signOut();
 assert.equal(cloud.session,null);
 assert.equal(storage.getItem('pulse-chat-cloud-session-v1'),null);
-console.log('Supabase auth, workspace persistence mapping and local demo isolation passed');
+console.log('Supabase auth, workspace sync, task updates and local demo isolation passed');
