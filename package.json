@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  },
   "scripts": {
     "test": "node tests/parity.js && node tests/workspace.js && node tests/backup.js && node tests/cloud.js && node tests/realtime.js && node tests/huddle.js",
     "dev": "vite dev --host 0.0.0.0",
@@ -10,12 +13,12 @@
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
-    "@sveltejs/adapter-auto": "^6.1.1",
-    "@sveltejs/kit": "^2.70.4",
-    "@sveltejs/vite-plugin-svelte": "^5.1.1",
-    "lucide-svelte": "^1.0.1",
+    "@lucide/svelte": "^1.89.0",
+    "@sveltejs/adapter-auto": "^10.0.0",
+    "@sveltejs/kit": "^3.5.2",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "svelte": "^5.60.2",
-    "vite": "^6.4.6"
+    "vite": "^8.0.12"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.9"
