@@ -1,6 +1,7 @@
 plugins { id 'com.android.application' }
 
-def webAppUrl = System.getenv("PULSE_CHAT_WEB_URL") ?: "https://example.invalid"
+def webAppUrl = (System.getenv("PULSE_CHAT_WEB_URL") ?: "https://example.invalid").replace("\\", "").replace("\"", "")
+if (!webAppUrl.startsWith("https://")) throw new GradleException("PULSE_CHAT_WEB_URL must use HTTPS.")
 def hasSigning = System.getenv("PULSE_CHAT_KEYSTORE_FILE") != null
 
 android {
