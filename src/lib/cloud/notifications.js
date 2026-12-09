@@ -21,7 +21,9 @@ export async function enableWebPush(cloud,publicKey){
  await requestNotificationPermission();
  if(!('serviceWorker' in navigator)||!('PushManager' in globalThis))throw new Error('Web Push is not supported by this browser.');
  const registration=await navigator.serviceWorker.ready;
- const key=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+ const normalized=publicKey.replace(/-/g,'+').replace(/_/g,'/');
+ const padded=normalized+'='.repeat((4-normalized.length%4)%4);
+ const key=Uint8Array.from(atob(padded),c=>c.charCodeAt(0));
  const subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
  await cloud.savePushSubscription(subscription);
  return subscription;
