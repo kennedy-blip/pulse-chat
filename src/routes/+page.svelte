@@ -127,7 +127,7 @@
   }
   async function startHuddle(){
     if(!cloudSession?.access_token||!realtime?.connected){notify('Sign in and wait for realtime to connect before starting a huddle');return}
-    try{huddle=await createVoiceHuddle({realtime,userId:cloudSession.user.id,displayName:cloudSession.user.user_metadata?.display_name||cloudSession.user.email,onState:value=>huddleState=value});overlay='huddle';notify('Voice huddle started')}
+    try{huddle=await createVoiceHuddle({realtime,userId:cloudSession.user.id,channelId,displayName:cloudSession.user.user_metadata?.display_name||cloudSession.user.email,onState:value=>huddleState=value});overlay='huddle';notify('Voice huddle started')}
     catch(error){notify('Could not start huddle: '+error.message)}
   }
   function leaveHuddle(){huddle?.leave();huddle=null;huddleState={active:false,muted:false,participants:1};}
