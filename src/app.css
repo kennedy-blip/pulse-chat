@@ -4,3 +4,24 @@
 .loading-screen{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:#141418;color:#c9b9f7;font-size:14px}
 
 .file-input{display:none}
+
+.cloud-auth{margin:18px 0;padding:15px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.cloud-auth-head{display:flex;flex-direction:column;gap:5px;margin-bottom:13px}
+.cloud-auth-head strong{font-size:13px}
+.cloud-auth-head small{font-size:10px;line-height:1.5;color:var(--muted)}
+.auth-tabs{display:flex;gap:6px;margin-bottom:12px}
+.auth-tabs button{flex:1;padding:8px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--muted);font-size:11px}
+.auth-tabs button.active{background:var(--hover);color:var(--text);border-color:var(--accent)}
+.cloud-auth label{display:flex;flex-direction:column;gap:6px;margin:10px 0;color:var(--muted);font-size:10px}
+.cloud-auth input{width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);font-size:12px}
+.cloud-auth .primary{width:100%;justify-content:center;margin-top:8px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.attachment-pending{display:flex;flex-wrap:wrap;gap:7px;padding:0 12px 9px}
+.attachment-pending span{display:flex;align-items:center;gap:7px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--hover);font-size:10px;color:var(--text)}
+.attachment-pending button{border:0;background:none;color:var(--muted);font-size:15px}
+.shared-file{display:flex;align-items:center;gap:10px;max-width:360px;margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);text-decoration:none}
+.shared-file>span{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.shared-file strong{font-size:11px;overflow-wrap:anywhere}
+.shared-file small{font-size:9px;color:var(--muted)}
+.shared-file:hover{border-color:var(--accent)}
+.primary.danger{background:#a34b58;color:#fff}
