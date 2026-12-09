@@ -1,10 +1,6 @@
 {
   "rewrites": [
     {
-      "source": "/api/push",
-      "destination": "/api/push.js"
-    },
-    {
       "source": "/api/health",
       "destination": "/api/pulse_chat.py?path=health"
     },
