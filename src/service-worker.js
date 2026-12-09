@@ -1,0 +1,30 @@
+import { build, files, version } from '$service-worker';
+const CACHE = `pulse-shell-${version}`;
+const assets = [...build, ...files];
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(assets);
+    // Cache the HTML entry point only if available. A failed shell request must not
+    // prevent an otherwise valid service-worker update from installing.
+    try { const response = await fetch('/'); if (response.ok) await cache.put('/', response); } catch {}
+    await self.skipWaiting();
+  })());
+});
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  for (const key of await caches.keys()) if (key.startsWith('pulse-shell-') && key !== CACHE) await caches.delete(key);
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      try { const response = await fetch(request); if (response.ok && new URL(request.url).pathname === '/') await cache.put('/', response.clone()); return response; }
+      catch { return (await cache.match('/')) || new Response('Pulse Chat is offline and the app shell has not been cached yet.', { status: 503, headers: { 'Content-Type': 'text/plain' } }); }
+    })());
+  } else if (assets.includes(new URL(request.url).pathname)) {
+    event.respondWith(caches.match(request).then(response => response || fetch(request)));
+  }
+});
