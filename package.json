@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/parity.js && node tests/workspace.js",
+    "test": "node tests/parity.js && node tests/workspace.js && node tests/backup.js",
     "dev": "vite dev --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0"
