@@ -23,7 +23,7 @@ export async function loadWorkspace() {
     const profile = tx.objectStore('member_profile').get('current');
     const chat = tx.objectStore('channels_msgs').get('workspace');
     const board = tx.objectStore('boards_tasks').get('workspace');
-    tx.oncomplete = () => resolve(chat.result ? { channels: chat.result.channels, messages: chat.result.messages, tasks: board.result?.tasks || [], theme: profile.result?.theme || 'dark' } : null);
+    tx.oncomplete = () => resolve(chat.result ? { channels: chat.result.channels, messages: chat.result.messages, tasks: board.result?.tasks || [], savedMessageIds: chat.result.savedMessageIds || [], theme: profile.result?.theme || 'dark' } : null);
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || new Error('Workspace read aborted'));
   });
@@ -36,7 +36,7 @@ export function saveWorkspace(snapshot) {
     return new Promise((resolve, reject) => {
       const tx = db.transaction(['member_profile', 'channels_msgs', 'boards_tasks'], 'readwrite');
       tx.objectStore('member_profile').put({ id: 'current', theme: data.theme });
-      tx.objectStore('channels_msgs').put({ id: 'workspace', channels: data.channels, messages: data.messages });
+      tx.objectStore('channels_msgs').put({ id: 'workspace', channels: data.channels, messages: data.messages, savedMessageIds: data.savedMessageIds || [] });
       tx.objectStore('boards_tasks').put({ id: 'workspace', tasks: data.tasks });
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
