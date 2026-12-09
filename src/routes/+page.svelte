@@ -108,7 +108,7 @@
   }
   async function refreshCloud(){
     if(!cloudSession?.access_token)return;
-    try{const result=await cloud.syncWorkspace({channels,messages,tasks});channels=result.channels;messages=result.messages;tasks=result.tasks;lastCloudFingerprint=JSON.stringify({channels:result.channels,messages:result.messages,tasks:result.tasks});cloudStatus='connected'}catch(error){cloudStatus='offline';console.error(error)}
+    try{const result=await cloud.pullWorkspace({channels,messages,tasks});channels=result.channels;messages=result.messages;tasks=result.tasks;lastCloudFingerprint=JSON.stringify({channels:result.channels,messages:result.messages,tasks:result.tasks});cloudStatus='connected'}catch(error){cloudStatus='offline';console.error(error)}
   }
   async function authenticate(){
     if(!authEmail.trim()||!authPassword){notify('Enter your email and password');return}
